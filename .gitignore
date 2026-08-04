@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Environments
+.venv/
+.env
+
+# uv keeps a resolved interpreter version pin; not relevant across machines
+# (kept if you want reproducible dev environments — remove this line to track it)
+
+# SQLite dev data
+*.db
+*.sqlite3
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend (Milestone 11+)
+web/node_modules/
+web/.next/

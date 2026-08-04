@@ -1,0 +1,87 @@
+# Founder's Copilot — Implementation Roadmap
+
+Each milestone is a vertical slice that leaves the application runnable. Each numbered task is small enough to be one build step. See `CLAUDE.md` for the Definition of Done and Commit Discipline that apply after every milestone, and `docs/ARCHITECTURE_DECISIONS.md` for the rationale behind the choices referenced here.
+
+## Milestone 1 — Boot
+1.1 Init Python project (`uv`, `ruff`+`mypy` config, src-layout)
+1.2 Core enums/base schemas in `shared/` (AgentStatus, RecordStatus, PlannerState, PlannerDecision, EngagementStatus, AgentOutput base with facts/reasoning/recommendation)
+1.3 FastAPI skeleton in `interface/` as a pure JSON API, CORS-enabled for a separate Next.js dev server, health-check endpoint only
+1.4 Planner state-machine skeleton in `planner/`
+
+## Milestone 2 — Strategy Graph
+2.1 Engagement / Run / StrategyGraphRecord / Provenance / Event schemas in `shared/` (Run sits between Engagement and Event per ADR-015; every Event and Provenance carries `run_id`)
+2.2 SQLite repository in `memory/` (engagements, strategy_graph_records, events tables)
+2.3 Version lifecycle logic (CANDIDATE → CURRENT → SUPERSEDED/INVALIDATED)
+2.4 Event logging wired into every record transition
+2.5 Unit tests: write/read/version/invalidate round-trip on one region
+2.6 Memory Inspector API — `GET /engagement/{id}/graph`: current regions/versions/record_status, planner state, and the dependency graph (static + per-engagement staleness flags)
+
+## Milestone 3 — First agent, and the pattern every future agent follows
+3.1 `LLMProvider` protocol in `shared/` + `AnthropicProvider` implementation in `integrations/` (ADR-014)
+3.2 Agent Runner — Prepare (assemble input from CURRENT source regions per manifest) → Execute (call `LLMProvider`) → Validate JSON (parse into the agent's Pydantic output model) → Persist Candidate. Every agent uses this identically.
+3.3 AgentManifest schema + Agent protocol in `shared/`
+3.4 Research Agent: prompt file + facts/reasoning/recommendation I/O models
+3.5 AgentRegistry in `planner/`
+3.6 Wire Planner dispatch end-to-end through the Agent Runner for one agent
+3.7 Integration test: founder_input → CURRENT research record, Event log populated
+
+## Milestone 3.5 — Thin vertical slice (frontend smoke test)
+Not the real UI — just enough to prove the API contracts end to end before four more milestones build agents on top of them.
+3.5.1 Scaffold a minimal Next.js app in `web/` (bare plumbing only, no design system wiring yet)
+3.5.2 Founder input form → creates an Engagement, triggers the Research agent
+3.5.3 Raw timeline view reading the Milestone 2 Event log
+3.5.4 Current-state view calling the Milestone 2.6 Memory Inspector API
+3.5.5 Use this slice to catch API shape mistakes early; adjust Milestone 2/3 endpoints if needed before Milestones 4-10 add more agents
+
+## Milestone 4 — Dependency graph comes alive
+4.1 Product Agent (`reads: [research]`)
+4.2 Static dependency graph builder, derived from registered manifests
+4.3 Staleness check + cascade re-run queueing
+4.4 Test: mutate founder input → research re-runs → product auto-flagged stale and re-run
+
+## Milestone 5 — Customer Discovery + Competitive Intel
+5.1 Customer Discovery Agent
+5.2 Competitive Intel Agent
+5.3 Extend Planner to sequence multiple agents in order
+5.4 Chain test through all agents implemented so far
+
+## Milestone 6 — ICP Scoring + Pricing
+6.1 ICP Scoring Agent
+6.2 Pricing Agent
+6.3 RETRY_AGENT path, bounded by manifest `max_retries`
+6.4 Cascade invalidation test (customer segment change → ICP + Pricing re-queued)
+
+## Milestone 7 — Messaging + GTM Strategy
+7.1 Messaging Agent
+7.2 GTM Strategy Agent
+7.3 Full 8-agent analytical chain test end-to-end
+
+## Milestone 8 — Founder Decision + Investor
+8.1 Founder Decision Agent
+8.2 Investor Agent (reads Founder Decision + underlying data)
+8.3 Disagreement test: Investor's independent read conflicts with Founder Decision — confirm both coexist as separate records
+
+## Milestone 9 — Red Team + resilience
+9.1 Red Team Agent (final gate; `issues_found[].target_field` operational)
+9.2 Planner's REQUEST_FOUNDER_INPUT path
+9.3 Full re-run loop test (conflicting SMB/enterprise/pricing recommendations)
+9.4 Planner recovery test: simulate a Claude failure mid-chain → confirm bounded RETRY_AGENT → confirm REQUEST_FOUNDER_INPUT on exhaustion → confirm the engagement resumes without restarting the whole chain
+
+## Milestone 10 — Report Generator
+10.1 Deterministic Report Generator in `reporting/` (no LLM call)
+10.2 Report structure/template
+10.3 Markdown + PDF export
+10.4 No-drift test: report matches underlying CURRENT records exactly
+
+## Milestone 11 — Full frontend build-out
+Builds on the Milestone 3.5 thin slice rather than starting from zero.
+11.1 Apply the locked design system (Tailwind, shadcn/ui, Framer Motion) to the existing `web/` app
+11.2 Engagement dashboard (list/create/compare Engagements and Runs — ADR-015)
+11.3 Timeline view polish, animated via Framer Motion
+11.4 Full Planner/agent state visualization across all 12 agents
+
+## Milestone 12 — Hardening
+12.1 End-to-end test suite across the full engagement lifecycle
+12.2 Deployment target decision + setup
+12.3 README and setup docs
+12.4 Bug-fix pass
