@@ -9,12 +9,12 @@ Each milestone is a vertical slice that leaves the application runnable. Each nu
 1.4 Planner state-machine skeleton in `planner/`
 
 ## Milestone 2 — Strategy Graph
-2.1 Engagement / Run / StrategyGraphRecord / Provenance / Event schemas in `shared/` (Run sits between Engagement and Event per ADR-015; every Event and Provenance carries `run_id`)
-2.2 SQLite repository in `memory/` (engagements, strategy_graph_records, events tables)
-2.3 Version lifecycle logic (CANDIDATE → CURRENT → SUPERSEDED/INVALIDATED)
-2.4 Event logging wired into every record transition
+2.1 Engagement / Run / StrategyGraphRecord / Provenance / Event schemas in `shared/` (Run sits between Engagement and Event per ADR-015, every Event and Provenance carries `run_id`; `StrategyGraphRecord.record_id` is a UUID independent of `(region, version)` per ADR-017)
+2.2 `core/repository.py` — `StrategyGraphRepository` protocol; `memory/sqlite_repository.py` — concrete adapter (engagements, runs, strategy_graph_records, events tables). Per ADR-016, no module outside `memory/` imports `sqlite3`.
+2.3 `core/lifecycle.py` — version lifecycle policy (CANDIDATE → CURRENT → SUPERSEDED/INVALIDATED)
+2.4 `core/events.py` — event emission wired into every lifecycle transition
 2.5 Unit tests: write/read/version/invalidate round-trip on one region
-2.6 Memory Inspector API — `GET /engagement/{id}/graph`: current regions/versions/record_status, planner state, and the dependency graph (static + per-engagement staleness flags)
+2.6 Memory Inspector API — `GET /engagement/{id}/graph`: current regions/versions/record_status and planner state. The dependency-graph portion of the response is added in Milestone 4, once `core/dependency_graph.py` exists to compute it — not stubbed here.
 
 ## Milestone 3 — First agent, and the pattern every future agent follows
 3.1 `LLMProvider` protocol in `shared/` + `AnthropicProvider` implementation in `integrations/` (ADR-014)

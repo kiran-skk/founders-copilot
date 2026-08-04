@@ -36,6 +36,11 @@ src = ["src"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# FastAPI's Depends(...)-in-default-argument is the idiomatic dependency-injection
+# pattern, not the mutable-default-argument footgun B008 exists to catch.
+"src/founders_copilot/interface/*.py" = ["B008"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

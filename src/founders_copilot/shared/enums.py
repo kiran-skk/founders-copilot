@@ -47,3 +47,26 @@ class EngagementStatus(StrEnum):
     AWAITING_FOUNDER_INPUT = "awaiting_founder_input"
     COMPLETED = "completed"
     ABORTED = "aborted"
+
+
+class RunStatus(StrEnum):
+    """Status of a single execution pass within an Engagement (ADR-015)."""
+
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class EventType(StrEnum):
+    """Append-only narration of what happened during a Run (ADR-010)."""
+
+    AGENT_STARTED = "agent_started"
+    AGENT_COMPLETED = "agent_completed"
+    RECORD_CANDIDATE_CREATED = "record_candidate_created"
+    RECORD_PROMOTED = "record_promoted"
+    RECORD_SUPERSEDED = "record_superseded"
+    RECORD_INVALIDATED = "record_invalidated"
+    PLANNER_STATE_CHANGED = "planner_state_changed"
+    RETRY_TRIGGERED = "retry_triggered"
+    FOUNDER_INPUT_REQUESTED = "founder_input_requested"
+    REPORT_GENERATED = "report_generated"

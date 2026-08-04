@@ -74,3 +74,13 @@
 **Status:** Accepted
 **Why:** An Engagement may be executed more than once (a full restart, or a founder deliberately re-running after major upstream changes). Without a grouping concept, there's no way to compare "what did the strategy look like on the first pass vs. the second."
 **Consequences:** A `Run` sits between `Engagement` and `Event`/`StrategyGraphRecord` (`Engagement → Run → Events`), carrying `id`, `engagement_id`, `run_number`, `trigger`, `started_at`, `ended_at`, `status`. Every `Event` and `StrategyGraphRecord.provenance` carries `run_id`. Introduced at the schema level in Milestone 2.1 (cheap now, painful to retrofit later) even though the comparison UI itself is a later concern.
+
+## ADR-016 — Core runtime package, storage behind a repository protocol
+**Status:** Accepted
+**Why:** Planner and Agent Runner must never depend on a concrete storage engine — only on an interface. Version lifecycle, event logging, dependency-graph computation, agent execution, and output validation are cross-cutting runtime machinery that belongs to none of Planner, Memory, or Shared individually.
+**Consequences:** New `core/` package holds the engine: `repository.py` (the `StrategyGraphRepository` Protocol — no concrete storage code), `lifecycle.py` (CANDIDATE/CURRENT/SUPERSEDED/INVALIDATED transition policy), `events.py` (event emission helpers). `runner.py`, `validation.py`, and `dependency_graph.py` are added in Milestones 3 and 4 respectively, when there's an agent to run and manifests to build a graph from — not created empty now, per the Runnable-at-all-times rule in `CLAUDE.md`. `memory/` is scoped down to concrete adapters only (`sqlite_repository.py` implementing `core.repository.StrategyGraphRepository`) — the same adapter-behind-a-protocol pattern as ADR-014's `integrations/AnthropicProvider`. No module outside `memory/` imports `sqlite3`.
+
+## ADR-017 — Record identity decoupled from version ordering
+**Status:** Accepted
+**Why:** Using `(region, version)` as both the identity of a record and its ordering key conflates two different concerns — referencing one specific record (from an Event, or a cross-reference) versus ordering records within a region.
+**Consequences:** Every `StrategyGraphRecord` gets a stable `record_id: UUID` at creation, independent of its `(engagement_id, region, version)` position. Events and other cross-references point to `record_id`; `(engagement_id, region, version)` remains purely for lookup and ordering.
