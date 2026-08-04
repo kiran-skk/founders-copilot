@@ -94,3 +94,8 @@
 **Status:** Accepted
 **Why:** `memory/sqlite_repository.py` currently mixes SQL, JSON serialization, and object mapping in one file. That's fine at its current size, but past a few hundred lines it stops being reviewable as one unit.
 **Consequences:** When `memory/` grows past its current single-adapter scope, split along `sqlite_repository.py` (queries), `serializers.py` (Pydantic ↔ row mapping), and `schema.sql`/`migrations.py` (DDL) — not before, since splitting a 200-line file into four is its own kind of premature structure. This ADR exists so the split happens by design when the file earns it, not as a panicked refactor later.
+
+## ADR-020 — Fixed-point cascade evaluation
+**Status:** Accepted
+**Why:** Dependency invalidation order should not change the final Strategy Graph. `find_stale_regions()` makes no ordering guarantee, so a downstream consumer can be processed before an upstream sibling it also reads — its first rerun would use stale data and go stale again immediately.
+**Consequences:** `Planner.cascade_rerun()` continues re-dispatching stale regions until the graph reaches a fixed point (no regions remain stale) or a bounded number of total dispatch attempts is exhausted (`len(writer_map) * 2` — bounding attempts, not distinct regions, is what lets a region legitimately be reprocessed once an upstream sibling catches up). Equivalent to the convergence guarantee an incremental build system provides — the result must be the same regardless of build order.

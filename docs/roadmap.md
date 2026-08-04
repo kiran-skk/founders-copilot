@@ -101,3 +101,6 @@ Builds on the Milestone 3.5 thin slice rather than starting from zero.
 - Research Agent (and later Red Team) would benefit from a `known_unknowns` field alongside `open_questions`.
 - `AgentRegistry` should eventually support `(name, version) -> definition` so manifest versions can coexist.
 - Dependency injection container (Application → Container → Planner → Runner → Repository → LLMProvider) once composition-root complexity justifies it — likely Milestone 10-12.
+- `find_stale_regions()` should eventually return a structured `StaleRegion` (region, stale_because, depends_on, current_version, consumed_version) instead of `list[str]`, so Planner logs can say *why* a region is stale, not just that it is.
+- Planner should eventually expose a Cascade Report (which regions reran, which didn't, in order) — natural fit for a future UI once one exists.
+- Product Agent's `recommendation` could be restructured as explicit Problem/Solution/Outcome rather than a single value-proposition string — most downstream agents would benefit from that shape.

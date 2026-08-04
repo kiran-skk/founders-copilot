@@ -11,10 +11,9 @@ from founders_copilot.shared.strategy_graph import StrategyGraphRecord
 
 
 class Planner:
-    """Orchestrates one agent's execution and applies Planner Validation to it
-    (Phase 4, ADR-011). Multi-agent sequencing, RETRY_AGENT looping, and
-    REQUEST_FOUNDER_INPUT escalation are Milestone 5/6/9 scope — this milestone
-    wires one agent through, correctly, end to end.
+    """Orchestrates agent execution and applies Planner Validation to it (Phase 4,
+    ADR-011). RETRY_AGENT looping and REQUEST_FOUNDER_INPUT escalation are
+    Milestone 6/9 scope — non-SUCCESS candidates are currently left unpromoted.
     """
 
     def __init__(
@@ -68,6 +67,15 @@ class Planner:
         # accepted — visible in the Strategy Graph as CANDIDATE, not CURRENT.
         self.state_machine.transition(PlannerState.RETRY)
         return record
+
+    async def run_sequence(
+        self, engagement_id: UUID, run_id: UUID, agent_names: list[str]
+    ) -> list[StrategyGraphRecord]:
+        """Dispatch a fixed list of agents in order (Milestone 5). Each still goes
+        through the same dispatch()/Planner Validation path individually — this is
+        sequencing, not a new execution mechanism.
+        """
+        return [await self.dispatch(engagement_id, run_id, name) for name in agent_names]
 
     async def cascade_rerun(self, engagement_id: UUID, run_id: UUID) -> list[StrategyGraphRecord]:
         """Repeatedly finds stale regions and re-dispatches their producing agent
