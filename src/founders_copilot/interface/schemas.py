@@ -1,24 +1,46 @@
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from founders_copilot.shared.enums import PlannerState, RecordStatus
+from founders_copilot.shared.enums import EventType, PlannerState, RecordStatus
 
 
 class RegionSnapshot(BaseModel):
-    region: str
     version: int
     record_status: RecordStatus
     confidence: int
 
 
-class GraphSnapshot(BaseModel):
-    """Response for the Memory Inspector API (Milestone 2.6).
+class RegionHistoryEntry(BaseModel):
+    version: int
+    record_status: RecordStatus
+    confidence: int
 
-    Does not yet include a dependency graph — that's added in Milestone 4 once
-    `core/dependency_graph.py` exists to compute one (see roadmap.md).
+
+class RegionDebugInfo(BaseModel):
+    region: str
+    current: RegionSnapshot | None
+    history: list[RegionHistoryEntry]
+
+
+class EventSnapshot(BaseModel):
+    event_type: EventType
+    timestamp: datetime
+    agent: str | None
+    planner_state: PlannerState | None
+    message: str
+
+
+class GraphSnapshot(BaseModel):
+    """The Developer Debug View (Milestone 4.5): everything needed to see what the
+    Strategy Graph actually contains and why, without building a frontend — this
+    is browsable directly through FastAPI's `/docs` Swagger UI.
     """
 
     engagement_id: UUID
     planner_state: PlannerState
-    regions: list[RegionSnapshot]
+    regions: list[RegionDebugInfo]
+    stale_regions: list[str]
+    capability_graph: dict[str, list[str]]
+    events: list[EventSnapshot]

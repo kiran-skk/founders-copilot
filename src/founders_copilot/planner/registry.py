@@ -17,12 +17,26 @@ class AgentRegistry:
     def __contains__(self, name: str) -> bool:
         return name in self._agents
 
+    def agent_names(self) -> list[str]:
+        return list(self._agents)
+
+    def writer_map(self) -> dict[str, str]:
+        """region -> the single agent name that writes it (ADR-004)."""
+        return {d.manifest.writes: name for name, d in self._agents.items()}
+
+    def capability_graph(self) -> dict[str, list[str]]:
+        """agent name -> regions it reads. The static topology every dependency
+        computation is derived from (ADR-005) — never hand-maintained."""
+        return {name: list(d.manifest.reads) for name, d in self._agents.items()}
+
 
 def build_default_registry() -> AgentRegistry:
     """Registers every agent that exists so far. Grows by one line per agent as
-    Milestones 4-9 add them — the Planner never changes."""
+    Milestones 5-9 add them — the Planner never changes."""
+    from founders_copilot.agents.product.agent import PRODUCT_AGENT
     from founders_copilot.agents.research.agent import RESEARCH_AGENT
 
     registry = AgentRegistry()
     registry.register(RESEARCH_AGENT)
+    registry.register(PRODUCT_AGENT)
     return registry

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from founders_copilot.core import lifecycle
+from founders_copilot.core import dependency_graph, lifecycle
 from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.core.runner import run_agent
 from founders_copilot.planner.registry import AgentRegistry
@@ -68,3 +68,38 @@ class Planner:
         # accepted — visible in the Strategy Graph as CANDIDATE, not CURRENT.
         self.state_machine.transition(PlannerState.RETRY)
         return record
+
+    async def cascade_rerun(self, engagement_id: UUID, run_id: UUID) -> list[StrategyGraphRecord]:
+        """Repeatedly finds stale regions and re-dispatches their producing agent
+        until the Strategy Graph reaches a fixed point (Phase 5 staleness
+        algorithm).
+
+        A region can legitimately need re-dispatch more than once per call: if a
+        downstream consumer is processed before an upstream sibling it also reads
+        (dependency_graph.find_stale_regions makes no ordering guarantee), its
+        first rerun reads stale upstream data and it goes stale again immediately.
+        So this bounds total dispatch *attempts*, not distinct regions — generous
+        enough for the graph to self-correct regardless of processing order, while
+        still guaranteeing termination if an agent never manages to promote.
+        """
+        writer_map = self._registry.writer_map()
+        results: list[StrategyGraphRecord] = []
+        max_attempts = len(writer_map) * 2
+        attempts = 0
+
+        while attempts < max_attempts:
+            stale = [
+                region
+                for region in dependency_graph.find_stale_regions(self._repository, engagement_id)
+                if region in writer_map
+            ]
+            if not stale:
+                break
+            for region in stale:
+                attempts += 1
+                record = await self.dispatch(engagement_id, run_id, writer_map[region])
+                results.append(record)
+                if attempts >= max_attempts:
+                    break
+
+        return results

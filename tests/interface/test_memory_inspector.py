@@ -48,6 +48,19 @@ def test_graph_snapshot_reflects_current_records(
     assert response.status_code == 200
     body = response.json()
     assert body["engagement_id"] == str(engagement.id)
-    assert body["regions"] == [
-        {"region": "research", "version": 1, "record_status": "current", "confidence": 88}
+
+    regions_by_name = {r["region"]: r for r in body["regions"]}
+    # Every known region shows up (founder_input + every registered agent's writes),
+    # even ones with no data yet.
+    assert set(regions_by_name) >= {"founder_input", "research", "product"}
+    assert regions_by_name["research"]["current"] == {
+        "version": 1,
+        "record_status": "current",
+        "confidence": 88,
+    }
+    assert regions_by_name["research"]["history"] == [
+        {"version": 1, "record_status": "current", "confidence": 88}
     ]
+    assert regions_by_name["founder_input"]["current"] is None
+    assert body["stale_regions"] == []
+    assert body["capability_graph"]["product"] == ["founder_input", "research"]

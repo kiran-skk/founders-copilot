@@ -2,6 +2,8 @@
 
 Each milestone is a vertical slice that leaves the application runnable. Each numbered task is small enough to be one build step. See `CLAUDE.md` for the Definition of Done and Commit Discipline that apply after every milestone, and `docs/ARCHITECTURE_DECISIONS.md` for the rationale behind the choices referenced here.
 
+**Execution order** (sections below stay numbered by content area, not build order): 1, 2, 3, 4, 5, 6, 3.5, 7, 8, 9, 10, 11, 12. The frontend (3.5) was deliberately pushed past Milestones 4-6 — cross-agent cascade invalidation is the system's actual differentiator, and it needed to exist before a UI was worth building on top of it.
+
 ## Milestone 1 — Boot
 1.1 Init Python project (`uv`, `ruff`+`mypy` config, src-layout)
 1.2 Core enums/base schemas in `shared/` (AgentStatus, RecordStatus, PlannerState, PlannerDecision, EngagementStatus, AgentOutput base with facts/reasoning/recommendation)
@@ -36,11 +38,13 @@ Not the real UI — just enough to prove the API contracts end to end before fou
 3.5.4 Current-state view calling the Milestone 2.6 Memory Inspector API
 3.5.5 Use this slice to catch API shape mistakes early; adjust Milestone 2/3 endpoints if needed before Milestones 4-10 add more agents
 
-## Milestone 4 — Dependency graph comes alive
-4.1 Product Agent (`reads: [research]`)
-4.2 Static dependency graph builder, derived from registered manifests
-4.3 Staleness check + cascade re-run queueing
-4.4 Test: mutate founder input → research re-runs → product auto-flagged stale and re-run
+## Milestone 4 — Dependency graph comes alive (the "wow moment")
+4.1 Product Agent (`reads: [founder_input, research]`) — the first agent that transforms information rather than just gathering it
+4.2 `core/dependency_graph.py` — `find_stale_regions()`: repository-only staleness check, no registry dependency (ADR-016 layering)
+4.3 `AgentRegistry.writer_map()` / `.capability_graph()` in `planner/registry.py` — registry-derived views, since these need agent metadata `core/` must not depend on
+4.4 `Planner.cascade_rerun()` — repeatedly re-dispatches stale regions' producing agents until the graph reaches a fixed point; bounded by total dispatch attempts (not distinct regions), since a downstream consumer processed before an upstream sibling can legitimately need a second pass once that sibling catches up
+4.5 Developer Debug View — expand the Memory Inspector API (`GET /engagement/{id}/graph`) with per-region history (CANDIDATE/CURRENT/SUPERSEDED/INVALIDATED), `stale_regions`, `capability_graph`, and the full event log. Not a new screen — FastAPI's built-in `/docs` Swagger UI already gives this an interactive front end for free, so no frontend work is needed to use it during development.
+4.6 Test: founder input changes → Research re-runs automatically → Product detected stale and re-runs automatically — the cascade demo
 
 ## Milestone 5 — Customer Discovery + Competitive Intel
 5.1 Customer Discovery Agent
