@@ -84,3 +84,13 @@
 **Status:** Accepted
 **Why:** Using `(region, version)` as both the identity of a record and its ordering key conflates two different concerns — referencing one specific record (from an Event, or a cross-reference) versus ordering records within a region.
 **Consequences:** Every `StrategyGraphRecord` gets a stable `record_id: UUID` at creation, independent of its `(engagement_id, region, version)` position. Events and other cross-references point to `record_id`; `(engagement_id, region, version)` remains purely for lookup and ordering.
+
+## ADR-018 — Structured LLM output only
+**Status:** Accepted
+**Why:** Every agent produces a typed Pydantic model; LLM text must never be parsed downstream of the boundary where it enters the system. This is the difference between a prototype that eyeballs model output and a production orchestration system.
+**Consequences:** Every LLM call goes through a Response Validator (`core/validation.py`) that parses and validates raw output against the calling agent's response model before it is allowed to become a Strategy Graph candidate. A `ResponseValidationError` — not a silently-wrong record — is what happens when an LLM's output doesn't conform. No provider (current or future) re-implements this parsing; it exists in exactly one place.
+
+## ADR-019 — Persistence modules stay adapters, not monoliths
+**Status:** Accepted
+**Why:** `memory/sqlite_repository.py` currently mixes SQL, JSON serialization, and object mapping in one file. That's fine at its current size, but past a few hundred lines it stops being reviewable as one unit.
+**Consequences:** When `memory/` grows past its current single-adapter scope, split along `sqlite_repository.py` (queries), `serializers.py` (Pydantic ↔ row mapping), and `schema.sql`/`migrations.py` (DDL) — not before, since splitting a 200-line file into four is its own kind of premature structure. This ADR exists so the split happens by design when the file earns it, not as a panicked refactor later.

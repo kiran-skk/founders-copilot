@@ -1,0 +1,70 @@
+from uuid import UUID
+
+from founders_copilot.core import lifecycle
+from founders_copilot.core.repository import StrategyGraphRepository
+from founders_copilot.core.runner import run_agent
+from founders_copilot.planner.registry import AgentRegistry
+from founders_copilot.planner.state_machine import PlannerStateMachine
+from founders_copilot.shared.enums import AgentStatus, PlannerState
+from founders_copilot.shared.llm_provider import LLMProvider
+from founders_copilot.shared.strategy_graph import StrategyGraphRecord
+
+
+class Planner:
+    """Orchestrates one agent's execution and applies Planner Validation to it
+    (Phase 4, ADR-011). Multi-agent sequencing, RETRY_AGENT looping, and
+    REQUEST_FOUNDER_INPUT escalation are Milestone 5/6/9 scope — this milestone
+    wires one agent through, correctly, end to end.
+    """
+
+    def __init__(
+        self,
+        repository: StrategyGraphRepository,
+        llm_provider: LLMProvider,
+        registry: AgentRegistry,
+    ) -> None:
+        self._repository = repository
+        self._llm_provider = llm_provider
+        self._registry = registry
+        self.state_machine = PlannerStateMachine()
+
+    async def dispatch(
+        self, engagement_id: UUID, run_id: UUID, agent_name: str
+    ) -> StrategyGraphRecord:
+        if self.state_machine.state == PlannerState.ACCEPT:
+            self.state_machine.transition(PlannerState.DISPATCH)
+
+        definition = self._registry.get(agent_name)
+
+        source_records: dict[str, StrategyGraphRecord] = {}
+        for region in definition.manifest.reads:
+            current = self._repository.get_current(engagement_id, region)
+            if current is not None:
+                source_records[region] = current
+
+        user_message = definition.build_user_message(source_records)
+
+        record = await run_agent(
+            repository=self._repository,
+            llm_provider=self._llm_provider,
+            engagement_id=engagement_id,
+            run_id=run_id,
+            agent_name=definition.manifest.name,
+            agent_manifest_version=definition.manifest.version,
+            region=definition.manifest.writes,
+            reads=definition.manifest.reads,
+            system_prompt=definition.system_prompt,
+            user_message=user_message,
+            response_model=definition.response_model,
+        )
+
+        self.state_machine.transition(PlannerState.VALIDATE)
+        if record.payload.status == AgentStatus.SUCCESS:
+            self.state_machine.transition(PlannerState.ACCEPT)
+            return lifecycle.accept_candidate(self._repository, run_id, record)
+
+        # Non-SUCCESS handling (bounded retry, founder escalation) is Milestone 6/9
+        # scope. For now the candidate is left unpromoted rather than silently
+        # accepted — visible in the Strategy Graph as CANDIDATE, not CURRENT.
+        self.state_machine.transition(PlannerState.RETRY)
+        return record

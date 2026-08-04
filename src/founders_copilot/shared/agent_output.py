@@ -18,7 +18,10 @@ class AgentOutput(BaseModel):
     """Base contract every agent's output extends (Phase 4/5, ADR-009, ADR-011).
 
     Concrete agents (from Milestone 3 onward) narrow `facts` and `recommendation`
-    to their own typed models.
+    to their own typed models by overriding the field with a `BaseModel` subclass
+    and a `# type: ignore[assignment]` — mypy's invariant-attribute check doesn't
+    special-case this (correct and standard) Pydantic pattern. See
+    `agents/research/schemas.py` for the reference example.
     """
 
     status: AgentStatus

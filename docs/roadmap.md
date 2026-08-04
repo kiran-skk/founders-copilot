@@ -17,13 +17,16 @@ Each milestone is a vertical slice that leaves the application runnable. Each nu
 2.6 Memory Inspector API — `GET /engagement/{id}/graph`: current regions/versions/record_status and planner state. The dependency-graph portion of the response is added in Milestone 4, once `core/dependency_graph.py` exists to compute it — not stubbed here.
 
 ## Milestone 3 — First agent, and the pattern every future agent follows
-3.1 `LLMProvider` protocol in `shared/` + `AnthropicProvider` implementation in `integrations/` (ADR-014)
-3.2 Agent Runner — Prepare (assemble input from CURRENT source regions per manifest) → Execute (call `LLMProvider`) → Validate JSON (parse into the agent's Pydantic output model) → Persist Candidate. Every agent uses this identically.
-3.3 AgentManifest schema + Agent protocol in `shared/`
-3.4 Research Agent: prompt file + facts/reasoning/recommendation I/O models
-3.5 AgentRegistry in `planner/`
-3.6 Wire Planner dispatch end-to-end through the Agent Runner for one agent
-3.7 Integration test: founder_input → CURRENT research record, Event log populated
+Infrastructure first — the Research Agent (3.7) is deliberately near the end, not the start.
+3.1 `LLMProvider` protocol in `shared/` (ADR-014)
+3.2 `AnthropicProvider` in `integrations/`
+3.3 Response Validator (`core/validation.py`) — parses/validates raw LLM output against a response model before it can become a candidate (ADR-018)
+3.4 Agent Runner (`core/runner.py`) — Prepare → Execute (`LLMProvider`) → Validate JSON (Response Validator) → Persist Candidate
+3.5 AgentManifest schema + AgentDefinition bundle in `shared/`
+3.6 AgentRegistry in `planner/`
+3.7 Research Agent: prompt file + facts/reasoning/recommendation I/O models
+3.8 Wire Planner dispatch end-to-end through the Agent Runner for one agent
+3.9 Integration test: founder_input → CURRENT research record, Event log populated (using a fake `LLMProvider` — no live API calls in the test suite)
 
 ## Milestone 3.5 — Thin vertical slice (frontend smoke test)
 Not the real UI — just enough to prove the API contracts end to end before four more milestones build agents on top of them.
@@ -85,3 +88,12 @@ Builds on the Milestone 3.5 thin slice rather than starting from zero.
 12.2 Deployment target decision + setup
 12.3 README and setup docs
 12.4 Bug-fix pass
+
+## Future considerations (not scheduled — logged from Milestone 3 review)
+- `AgentDefinition` should load prompts via `prompt_path: Path` rather than embedding `system_prompt: str` at import time — enables prompt versioning, A/B, overrides, localization, caching. Revisit next time `AgentDefinition` is touched.
+- Planner shouldn't build agent messages directly — invert so the Runner/Definition own message construction via a Message Builder. Matters once prompts become dynamic.
+- `AnthropicProvider` should set `temperature=0` explicitly for reasoning agents rather than relying on model defaults.
+- Response Validator should have a typed error hierarchy (`ProviderError`, `ValidationError`, `ToolUseError`, `RateLimitError`, `AuthenticationError`) instead of one generic failure path — needed before production, not now.
+- Research Agent (and later Red Team) would benefit from a `known_unknowns` field alongside `open_questions`.
+- `AgentRegistry` should eventually support `(name, version) -> definition` so manifest versions can coexist.
+- Dependency injection container (Application → Container → Planner → Runner → Repository → LLMProvider) once composition-root complexity justifies it — likely Milestone 10-12.
