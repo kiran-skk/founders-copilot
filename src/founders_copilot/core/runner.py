@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from uuid import UUID
 
 from founders_copilot.core import lifecycle
@@ -7,7 +8,7 @@ from founders_copilot.shared.llm_provider import LLMProvider
 from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
 
 
-async def run_agent[T: AgentOutput](
+async def run_agent[T: AgentOutput, R: AgentOutput](
     *,
     repository: StrategyGraphRepository,
     llm_provider: LLMProvider,
@@ -16,33 +17,38 @@ async def run_agent[T: AgentOutput](
     agent_name: str,
     agent_manifest_version: str,
     region: str,
-    reads: list[str],
+    source_records: dict[str, StrategyGraphRecord],
     system_prompt: str,
     user_message: str,
     response_model: type[T],
+    transform: Callable[[T, dict[str, StrategyGraphRecord]], R],
 ) -> StrategyGraphRecord:
-    """The uniform pipeline every agent executes through (ADR-011):
-    Prepare -> Execute -> Validate JSON -> Persist Candidate.
+    """The uniform pipeline every agent executes through (ADR-011, extended by
+    ADR-021): Prepare -> Execute -> Transform -> Persist Candidate.
+
+    `transform` defaults to identity for agents whose LLM output *is* their final
+    payload (Research, Product, ...). Agents needing deterministic post-processing
+    (ICP Scoring: weighting, totals, tie-break, confidence ceiling) supply a real
+    transform — the arithmetic never happens inside the LLM call (ADR-021).
 
     Planner Validation, Promote, and Emit Events happen afterward, driven by the
     Planner itself (ADR-011) — this function never promotes a record.
     """
-    # Prepare: capture the exact version of each source region this run reads,
-    # so the resulting record's provenance is precise (ADR-017, Phase 5 staleness check).
-    source_versions: dict[str, int] = {}
-    for source_region in reads:
-        current = repository.get_current(engagement_id, source_region)
-        if current is not None:
-            source_versions[source_region] = current.version
+    # Prepare: source_records is exactly what was read, from which precise
+    # provenance follows (ADR-017, Phase 5 staleness check).
+    source_versions = {name: record.version for name, record in source_records.items()}
 
     # Execute + Validate JSON: the provider requests schema-conformant output and
     # hands it to the Response Validator (ADR-018) before returning here — a
     # non-conforming response raises ResponseValidationError before this line returns.
-    output = await llm_provider.generate(
+    raw_output = await llm_provider.generate(
         system_prompt=system_prompt,
         user_message=user_message,
         response_model=response_model,
     )
+
+    # Transform: deterministic post-processing (ADR-021). Identity for most agents.
+    output = transform(raw_output, source_records)
     output.source_versions = source_versions
 
     # Persist Candidate

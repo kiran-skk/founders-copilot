@@ -99,3 +99,19 @@
 **Status:** Accepted
 **Why:** Dependency invalidation order should not change the final Strategy Graph. `find_stale_regions()` makes no ordering guarantee, so a downstream consumer can be processed before an upstream sibling it also reads — its first rerun would use stale data and go stale again immediately.
 **Consequences:** `Planner.cascade_rerun()` continues re-dispatching stale regions until the graph reaches a fixed point (no regions remain stale) or a bounded number of total dispatch attempts is exhausted (`len(writer_map) * 2` — bounding attempts, not distinct regions, is what lets a region legitimately be reprocessed once an upstream sibling catches up). Equivalent to the convergence guarantee an incremental build system provides — the result must be the same regardless of build order.
+
+## ADR-021 — Deterministic aggregation over LLM arithmetic
+**Status:** Accepted
+**Why:** LLMs are unreliable at precise, consistent arithmetic across multiple values. Asking a model to both judge individual factors *and* compute a weighted total risks a stated total that doesn't actually match its own stated inputs — an easy-to-miss, hard-to-trust failure mode.
+**Consequences:** Where an agent's output requires combining multiple raw judgments into a weighted total — starting with ICP Scoring (see `docs/icp_scoring.md`) — the LLM's response schema captures only the raw per-dimension judgments and rationale. Weights and the resulting totals are applied deterministically in code, after Response Validation, never asked of the model directly. Same instinct as ADR-003 (deterministic Report Generator): arithmetic and presentation are code's job, judgment is the model's.
+
+The full pipeline for such agents:
+
+```
+LLM            -> Judgment (raw per-dimension scores + rationale)
+Response Validator -> Validation (ADR-018 — JSON conforms to the raw schema)
+Agent Runner Transform step -> Arithmetic (weighting, totals) + Selection (primary_icp, tie-break) + Confidence ceiling
+Lifecycle       -> Persistence (CANDIDATE, then Planner-validated promotion)
+```
+
+The LLM never decides a weighted total, a winner, a confidence ceiling, or whether to rerun — all of those are deterministic. Mechanically, this is a `transform` step added to the Agent Runner (`core/runner.py`) between Execute and Persist Candidate: `AgentDefinition.transform(raw_output, source_records) -> AgentOutput`, defaulting to identity for agents whose LLM output already *is* their final payload (Research, Product, Customer Discovery, Competitive Intel). Only agents that need deterministic post-processing supply a real one.

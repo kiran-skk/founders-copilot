@@ -51,10 +51,11 @@ class Planner:
             agent_name=definition.manifest.name,
             agent_manifest_version=definition.manifest.version,
             region=definition.manifest.writes,
-            reads=definition.manifest.reads,
+            source_records=source_records,
             system_prompt=definition.system_prompt,
             user_message=user_message,
             response_model=definition.response_model,
+            transform=definition.transform,
         )
 
         self.state_machine.transition(PlannerState.VALIDATE)

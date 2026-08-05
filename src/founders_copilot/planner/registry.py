@@ -35,6 +35,7 @@ def build_default_registry() -> AgentRegistry:
     Milestones 6-9 add them — the Planner never changes."""
     from founders_copilot.agents.competitive_intel.agent import COMPETITIVE_INTEL_AGENT
     from founders_copilot.agents.customer_discovery.agent import CUSTOMER_DISCOVERY_AGENT
+    from founders_copilot.agents.icp_scoring.agent import ICP_SCORING_AGENT
     from founders_copilot.agents.product.agent import PRODUCT_AGENT
     from founders_copilot.agents.research.agent import RESEARCH_AGENT
 
@@ -43,4 +44,5 @@ def build_default_registry() -> AgentRegistry:
     registry.register(PRODUCT_AGENT)
     registry.register(CUSTOMER_DISCOVERY_AGENT)
     registry.register(COMPETITIVE_INTEL_AGENT)
+    registry.register(ICP_SCORING_AGENT)
     return registry
