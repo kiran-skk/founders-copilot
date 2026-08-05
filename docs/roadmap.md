@@ -103,6 +103,15 @@ Renamed from "Full frontend build-out" (see docs/frontend_architecture.md §0): 
 12.4 Bug-fix pass
 12.5 Provider/API-failure resilience — a raw `LLMProvider.generate()` exception or timeout mid-chain, independent of any Red Team finding (roadmap 9.4's original scope, deliberately not built in Milestone 9: `core/runner.py` has no retry-on-exception path today). Belongs in the Agent Runner layer with its own retry/backoff/escalate shape, distinct from Red Team's reasoning-contradiction retry loop (`Planner.resolve_red_team`).
 
+## Milestone 13 — Product Validation
+Not engineering work — using the system as an actual founder would, once Milestone 12 is complete. The point is collecting friction before adding scope, not building anything new.
+13.1 Process 20-30 diverse real startup ideas end to end (founder brief → report), including intentionally weak/vague briefs
+13.2 Measure time from founder brief to final report
+13.3 Compare outputs across repeated runs of the same brief (determinism holds where the architecture claims it does; judgment-driven sections may legitimately vary — worth knowing which is which in practice)
+13.4 Deliberately exercise Red Team disagreement paths (conflicting recommendations, tie-broken ICPs) and evaluate whether the escalation/founder-input story actually reads clearly to a real user
+13.5 Record false positives, weak recommendations, and confusing UI moments as concrete friction notes — not fixed inline, just collected
+13.6 Only after collecting friction, triage it: usability fixes before scope expansion
+
 ## Future considerations (not scheduled — logged from Milestone 3 review)
 - `AgentDefinition` should load prompts via `prompt_path: Path` rather than embedding `system_prompt: str` at import time — enables prompt versioning, A/B, overrides, localization, caching. Revisit next time `AgentDefinition` is touched.
 - Planner shouldn't build agent messages directly — invert so the Runner/Definition own message construction via a Message Builder. Matters once prompts become dynamic.
