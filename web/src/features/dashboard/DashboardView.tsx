@@ -9,15 +9,16 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
 import { PlannerStatusSection } from "@/features/dashboard/PlannerStatusSection";
 import { RecentEventsSection } from "@/features/dashboard/RecentEventsSection";
+import { ReportSection } from "@/features/dashboard/ReportSection";
 import { useEngagement } from "@/features/dashboard/useEngagement";
 import { useEngagementId } from "@/hooks/useEngagementId";
 import { ApiError } from "@/lib/api";
 
 /**
- * Exercises all four query states from docs/web_architecture.md §5.
- * Wires GET /engagements/{id} (B.3), GET /engagements/{id}/planner (B.4),
- * and GET /engagements/{id}/events (B.5) — no report, graph, or region
- * detail yet, and no new navigation; this is still the Dashboard.
+ * Exercises all four query states from docs/web_architecture.md §5. Wires
+ * GET /engagements/{id} (B.3), .../planner (B.4), .../events (B.5), and
+ * .../report (B.6) — no graph or region detail yet, and no new
+ * navigation; this is still the Dashboard.
  */
 export function DashboardView() {
   const { engagementId, setEngagementId, clearEngagementId } = useEngagementId();
@@ -85,6 +86,7 @@ export function DashboardView() {
       </Card>
       <PlannerStatusSection engagementId={engagementId} />
       <RecentEventsSection engagementId={engagementId} />
+      <ReportSection engagementId={engagementId} engagementStatus={engagement.status} />
     </div>
   );
 }

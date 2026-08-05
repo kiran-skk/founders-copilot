@@ -66,6 +66,9 @@ test.describe("Dashboard", () => {
 
     await expect(page.getByText("Recent Events")).toBeVisible();
     await expect(page.getByText("research v1 promoted to current")).toBeVisible();
+
+    // status is "draft" — the report shouldn't even be requested yet.
+    await expect(page.getByText("Report not yet available")).toBeVisible();
   });
 
   test("no events yet renders an empty state, not an error", async ({ page }) => {
@@ -134,12 +137,30 @@ test.describe("Dashboard", () => {
     await page.route(`**/engagements/${VALID_ID}/events`, async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
     });
+    await page.route(
+      (url) => url.pathname === `/engagements/${VALID_ID}/report`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "text/plain",
+          body: "# Stripe - GTM Strategy Report\n\n## Executive Summary\n\nNot available",
+        });
+      },
+    );
 
     await page.goto("/dashboard");
     await page.getByLabel("Engagement ID").fill(VALID_ID);
     await page.getByRole("button", { name: "Load" }).click();
 
     await expect(page.getByText("None")).toBeVisible();
+
+    // status is "in_progress" here — the report is available and fetched.
+    await expect(page.getByText("Stripe - GTM Strategy Report")).toBeVisible();
+    const pdfLink = page.getByRole("link", { name: "Download PDF" });
+    await expect(pdfLink).toHaveAttribute(
+      "href",
+      `/engagements/${VALID_ID}/report?format=pdf`,
+    );
   });
 
   test("an unknown engagement ID shows the error card, not the empty state", async ({
