@@ -1,0 +1,85 @@
+name: CI
+
+# Milestone 12.1. Two jobs rather than one long sequential pipeline (faster
+# feedback, and the frontend job doesn't need the backend running today —
+# Playwright mocks every API response via page.route, see
+# web/playwright.config.ts). `frontend` still waits on `backend` so a broken
+# backend fails fast without burning CI minutes on a frontend build that
+# would only be caught later anyway.
+#
+# The backend job's "smoke test" step starts the real server and hits
+# /health — it is not the full real-backend Playwright/integration run
+# described in docs/roadmap.md's Milestone 12.1 entry (POST /engagements ->
+# POST /run -> GET /graph -> GET /report tracing back to real agent output).
+# That test doesn't exist yet; this step only proves the app actually boots.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.12.1"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --dev --frozen
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Type check (mypy --strict)
+        run: uv run mypy src
+
+      - name: Test (pytest)
+        run: uv run pytest -q
+
+      - name: Smoke test — server actually starts
+        run: |
+          uv run uvicorn founders_copilot.interface.app:app --port 8000 &
+          for i in $(seq 1 10); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+          curl -sf http://localhost:8000/health
+
+  frontend:
+    needs: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (eslint)
+        run: npm run lint
+
+      - name: Build (also type-checks)
+        run: npm run build
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright (API responses mocked, see playwright.config.ts)
+        run: npm run test:e2e
