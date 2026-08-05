@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+const VALID_ID = "11111111-1111-1111-1111-111111111111";
+const UNKNOWN_ID = "00000000-0000-0000-0000-000000000000";
+
+test.describe("Dashboard", () => {
+  test("loads with the empty state and an ID form", async ({ page }) => {
+    await page.goto("/dashboard");
+
+    await expect(page.getByText("No engagement selected")).toBeVisible();
+    await expect(page.getByLabel("Engagement ID")).toBeVisible();
+  });
+
+  test("a known engagement ID shows the success card", async ({ page }) => {
+    await page.route(`**/engagements/${VALID_ID}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          company_name: "Stripe",
+          status: "draft",
+          planner_state: "dispatch",
+          created_at: "2026-01-01T00:00:00Z",
+        }),
+      });
+    });
+
+    await page.goto("/dashboard");
+    await page.getByLabel("Engagement ID").fill(VALID_ID);
+    await page.getByRole("button", { name: "Load" }).click();
+
+    await expect(page.getByText("Stripe")).toBeVisible();
+    await expect(page.getByText("dispatch")).toBeVisible();
+    await expect(page.getByText("No engagement selected")).not.toBeVisible();
+  });
+
+  test("an unknown engagement ID shows the error card, not the empty state", async ({
+    page,
+  }) => {
+    await page.route(`**/engagements/${UNKNOWN_ID}`, async (route) => {
+      await route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Engagement not found" }),
+      });
+    });
+
+    await page.goto("/dashboard");
+    await page.getByLabel("Engagement ID").fill(UNKNOWN_ID);
+    await page.getByRole("button", { name: "Load" }).click();
+
+    await expect(page.getByText("Engagement not found", { exact: true })).toBeVisible();
+    await expect(page.getByText("No engagement exists with that ID.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});

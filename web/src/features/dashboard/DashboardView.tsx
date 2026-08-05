@@ -36,8 +36,9 @@ export function DashboardView() {
 
   if (query.isError) {
     const isNotFound = query.error instanceof ApiError && query.error.status === 404;
-    const message =
-      query.error instanceof ApiError
+    const message = isNotFound
+      ? "No engagement exists with that ID."
+      : query.error instanceof ApiError
         ? query.error.message
         : "Could not reach the Application API.";
     return (
