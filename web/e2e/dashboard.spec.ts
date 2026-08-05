@@ -37,6 +37,21 @@ test.describe("Dashboard", () => {
         }),
       });
     });
+    await page.route(`**/engagements/${VALID_ID}/events`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            event_type: "record_promoted",
+            timestamp: "2026-01-01T00:05:00Z",
+            agent: "research",
+            planner_state: null,
+            message: "research v1 promoted to current",
+          },
+        ]),
+      });
+    });
 
     await page.goto("/dashboard");
     await page.getByLabel("Engagement ID").fill(VALID_ID);
@@ -48,6 +63,46 @@ test.describe("Dashboard", () => {
     await expect(page.getByRole("main").getByText("Planner", { exact: true })).toBeVisible();
     await expect(page.getByText("pricing")).toBeVisible();
     await expect(page.getByText("messaging")).toBeVisible();
+
+    await expect(page.getByText("Recent Events")).toBeVisible();
+    await expect(page.getByText("research v1 promoted to current")).toBeVisible();
+  });
+
+  test("no events yet renders an empty state, not an error", async ({ page }) => {
+    await page.route(`**/engagements/${VALID_ID}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          company_name: "Stripe",
+          status: "draft",
+          planner_state: "dispatch",
+          created_at: "2026-01-01T00:00:00Z",
+        }),
+      });
+    });
+    await page.route(`**/engagements/${VALID_ID}/planner`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          status: "draft",
+          planner_state: "dispatch",
+          stale_regions: [],
+        }),
+      });
+    });
+    await page.route(`**/engagements/${VALID_ID}/events`, async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+
+    await page.goto("/dashboard");
+    await page.getByLabel("Engagement ID").fill(VALID_ID);
+    await page.getByRole("button", { name: "Load" }).click();
+
+    await expect(page.getByText("No events yet")).toBeVisible();
   });
 
   test("no stale regions renders 'None' rather than an empty list", async ({ page }) => {
@@ -75,6 +130,9 @@ test.describe("Dashboard", () => {
           stale_regions: [],
         }),
       });
+    });
+    await page.route(`**/engagements/${VALID_ID}/events`, async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
     });
 
     await page.goto("/dashboard");
