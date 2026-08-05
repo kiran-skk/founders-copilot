@@ -1,6 +1,9 @@
-import { EmptyState } from "@/components/common/EmptyState";
+import { Suspense } from "react";
+
+import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { PlannerView } from "@/features/planner/PlannerView";
 
 export default function PlannerPage() {
   return (
@@ -9,10 +12,12 @@ export default function PlannerPage() {
         title="Planner"
         description="Current planner state, stale regions, and the run trigger."
       />
-      <EmptyState
-        title="Not wired yet"
-        description="This page will call GET /engagements/{id}/planner and POST /engagements/{id}/run once an engagement exists."
-      />
+      {/* PlannerView reads the active engagement ID from the URL
+          (useSearchParams via useEngagementId) — Next.js requires a
+          Suspense boundary around that during static prerendering. */}
+      <Suspense fallback={<LoadingState lines={4} />}>
+        <PlannerView />
+      </Suspense>
     </PageContainer>
   );
 }
