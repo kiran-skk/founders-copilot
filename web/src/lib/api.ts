@@ -29,6 +29,24 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The title/message an `ErrorState` should show for a given query error.
+ * Extracted once this logic showed up identically in a third place
+ * (Dashboard, Graph, and Report all distinguish a 404 the same way) —
+ * three real call sites is the point past which this stopped being
+ * premature to share.
+ */
+export function describeApiError(error: unknown): { title: string; message: string } {
+  const isNotFound = error instanceof ApiError && error.status === 404;
+  if (isNotFound) {
+    return { title: "Engagement not found", message: "No engagement exists with that ID." };
+  }
+  return {
+    title: "Something went wrong",
+    message: error instanceof ApiError ? error.message : "Could not reach the Application API.",
+  };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,

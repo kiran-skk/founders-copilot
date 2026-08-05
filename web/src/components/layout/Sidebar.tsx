@@ -2,7 +2,7 @@
 
 import { LayoutDashboard, Network, Clock, GitBranch, FileText } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,12 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Carrying the active engagement ID across pages via the URL (§3) — each
+  // page still owns its own `?id=`, this just avoids re-pasting it on every
+  // navigation. No global/cross-page state introduced.
+  const id = searchParams.get("id");
+  const withId = (href: string) => (id ? `${href}?id=${id}` : href);
 
   return (
     <nav className="flex h-full w-56 shrink-0 flex-col gap-1 border-r bg-sidebar p-3">
@@ -33,7 +39,7 @@ export function Sidebar() {
         return (
           <Link
             key={href}
-            href={href}
+            href={withId(href)}
             className={cn(
               "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
               isActive

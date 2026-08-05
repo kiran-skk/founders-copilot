@@ -12,7 +12,7 @@ import { RecentEventsSection } from "@/features/dashboard/RecentEventsSection";
 import { ReportSection } from "@/features/dashboard/ReportSection";
 import { useEngagement } from "@/features/dashboard/useEngagement";
 import { useEngagementId } from "@/hooks/useEngagementId";
-import { ApiError } from "@/lib/api";
+import { describeApiError } from "@/lib/api";
 
 /**
  * Exercises all four query states from docs/web_architecture.md §5. Wires
@@ -39,19 +39,8 @@ export function DashboardView() {
   }
 
   if (query.isError) {
-    const isNotFound = query.error instanceof ApiError && query.error.status === 404;
-    const message = isNotFound
-      ? "No engagement exists with that ID."
-      : query.error instanceof ApiError
-        ? query.error.message
-        : "Could not reach the Application API.";
-    return (
-      <ErrorState
-        title={isNotFound ? "Engagement not found" : "Something went wrong"}
-        message={message}
-        onRetry={() => query.refetch()}
-      />
-    );
+    const { title, message } = describeApiError(query.error);
+    return <ErrorState title={title} message={message} onRetry={() => query.refetch()} />;
   }
 
   const engagement = query.data;
