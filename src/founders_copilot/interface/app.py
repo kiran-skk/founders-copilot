@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
+from founders_copilot.core.runner import ProviderExecutionError
 from founders_copilot.interface.dependencies import get_service
 from founders_copilot.interface.schemas import (
     CreateEngagementRequest,
@@ -112,6 +113,11 @@ async def run_engagement(
         raise HTTPException(status_code=404, detail="Engagement not found") from exc
     except LLMProviderUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ProviderExecutionError as exc:
+        # The provider itself failed on every retry attempt (Milestone 12.5) —
+        # distinct from it being unconfigured (503 above): the upstream
+        # service was reachable-in-principle but didn't respond successfully.
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     red_team_recommendation = outcome.red_team_record.payload.recommendation
     return RunResultDTO(
