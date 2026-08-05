@@ -1,0 +1,26 @@
+# Backend (Milestone 12.7) — FastAPI application, run via uv for the same
+# dependency resolution the project already uses locally.
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir uv
+
+WORKDIR /app
+
+# Dependencies first, so this layer only rebuilds when they actually change.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project --no-dev
+
+COPY src/ src/
+COPY README.md ./
+RUN uv sync --frozen --no-dev
+
+ENV PATH="/app/.venv/bin:${PATH}"
+
+# Matches FOUNDERS_COPILOT_DB_PATH's default consumer (config.py) — mount a
+# volume at this path for persistence across container restarts.
+VOLUME ["/app/data"]
+ENV FOUNDERS_COPILOT_DB_PATH=/app/data/founders_copilot.db
+
+EXPOSE 8000
+
+CMD ["uvicorn", "founders_copilot.interface.app:app", "--host", "0.0.0.0", "--port", "8000"]

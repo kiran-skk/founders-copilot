@@ -1,0 +1,50 @@
+# Milestone 12.7 — one command starts both services:
+#   docker compose up --build
+#
+# Set ANTHROPIC_API_KEY in a .env file next to this one (or export it)
+# before running, or POST /engagements/{id}/run will 503 — every other
+# endpoint works fine without it.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      FOUNDERS_COPILOT_DB_PATH: /app/data/founders_copilot.db
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APP_ENV: ${APP_ENV:-production}
+    volumes:
+      - founders_copilot_data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # Baked into the client bundle at build time — this is the URL the
+        # *browser* reaches the API at, not the Docker-internal service
+        # name, since the browser runs outside the Compose network.
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  founders_copilot_data:
