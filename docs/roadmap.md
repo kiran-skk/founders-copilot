@@ -52,16 +52,18 @@ Not the real UI — just enough to prove the API contracts end to end before fou
 5.3 Extend Planner to sequence multiple agents in order
 5.4 Chain test through all agents implemented so far
 
-## Milestone 6 — ICP Scoring + Pricing
-6.1 ICP Scoring Agent
-6.2 Pricing Agent
-6.3 RETRY_AGENT path, bounded by manifest `max_retries`
-6.4 Cascade invalidation test (customer segment change → ICP + Pricing re-queued)
+## Milestone 6 — ICP Scoring
+6.1 ICP Scoring Agent — deterministic scoring engine (`ScoreCalculator`/`WeightedAveragePolicy`) plus the Agent Runner `transform` hook (ADR-021) that generalizes to any future agent needing code-computed arithmetic
+6.2 Cascade invalidation test (customer segment change → ICP re-queued) — folded into Milestone 7's chain test now that Pricing exists downstream of ICP too
 
-## Milestone 7 — Messaging + GTM Strategy
-7.1 Messaging Agent
-7.2 GTM Strategy Agent
-7.3 Full 8-agent analytical chain test end-to-end
+## Milestone 7 — Pricing + Messaging + GTM Strategy
+No new abstractions: Planner, Agent Runner, transform hook, Strategy Graph, dependency graph, repository, and typed schemas are reused as-is. A Context Builder would only be extracted if these three end up duplicating prompt construction.
+7.1 Pricing Agent (reads: product, research, competitive_intel, icp_scoring)
+7.2 Messaging Agent (reads: product, customer_discovery, icp_scoring, competitive_intel)
+7.3 GTM Strategy Agent (reads: product, icp_scoring, pricing, messaging) — synthesizes the full analytical chain
+7.4 Full 8-agent analytical chain test end-to-end (research → ... → gtm_strategy), including a cascade check that a stale ICP correctly propagates through Pricing/Messaging/GTM Strategy
+
+RETRY_AGENT looping stays Milestone 9 scope (9.2/9.4 already own Planner resilience) — not duplicated here.
 
 ## Milestone 8 — Founder Decision + Investor
 8.1 Founder Decision Agent
