@@ -86,16 +86,12 @@ class ApplicationService:
 
     async def run_engagement(self, engagement_id: UUID) -> RunOutcome:
         # Constructing the LLM provider is deferred to exactly this call (not
-        # `__init__`, not a module-level singleton) — `AsyncAnthropic` validates
-        # `ANTHROPIC_API_KEY` at construction, and every read-only endpoint must
-        # keep working without one configured (docs/frontend_architecture.md §8).
-        try:
-            llm_provider = self._llm_provider_factory()
-        except Exception as exc:
-            raise LLMProviderUnavailableError(
-                "The LLM provider is not configured (ANTHROPIC_API_KEY missing?); "
-                "agent dispatch is unavailable."
-            ) from exc
+        # `__init__`, not a module-level singleton) — every read-only endpoint
+        # must keep working without one configured
+        # (docs/frontend_architecture.md §8). The factory itself raises
+        # `LLMProviderUnavailableError` directly if `ANTHROPIC_API_KEY` isn't
+        # set (`interface/dependencies.py`) — nothing to catch and re-wrap here.
+        llm_provider = self._llm_provider_factory()
 
         # A fresh Planner per run, not a shared singleton — its state machine
         # tracks one dispatch at a time and has no business being shared across

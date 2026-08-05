@@ -63,7 +63,7 @@ from founders_copilot.agents.red_team.schemas import (
 from founders_copilot.agents.research.schemas import ResearchFacts, ResearchOutput
 from founders_copilot.interface.app import app
 from founders_copilot.interface.dependencies import get_repository, get_service
-from founders_copilot.interface.service import ApplicationService
+from founders_copilot.interface.service import ApplicationService, LLMProviderUnavailableError
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
 from founders_copilot.planner.registry import build_default_registry
 from founders_copilot.shared.agent_output import AgentOutput
@@ -330,8 +330,17 @@ def test_run_without_a_configured_llm_provider_is_503(
 ) -> None:
     engagement = repo.create_engagement("Stripe")
 
+    # The real factory (interface/dependencies.py's get_llm_provider) raises
+    # LLMProviderUnavailableError directly when ANTHROPIC_API_KEY is unset —
+    # ApplicationService.run_engagement() no longer catches-and-rewraps a
+    # generic exception here (it did once, but AsyncAnthropic doesn't
+    # actually raise at construction time, only deep inside the first real
+    # request — see dependencies.py's docstring). This fake mirrors the real
+    # factory's actual contract, not a prior incorrect assumption about it.
     def _unavailable_provider() -> _FakeLLMProvider:
-        raise RuntimeError("ANTHROPIC_API_KEY is not set")
+        raise LLMProviderUnavailableError(
+            "ANTHROPIC_API_KEY is not configured; agent dispatch is unavailable."
+        )
 
     app.dependency_overrides[get_service] = lambda: ApplicationService(
         repo, build_default_registry(), _unavailable_provider
