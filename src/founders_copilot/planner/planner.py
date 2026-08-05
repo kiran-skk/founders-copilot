@@ -1,3 +1,5 @@
+import logging
+import time
 from uuid import UUID
 
 from founders_copilot.core import dependency_graph, events, lifecycle
@@ -14,6 +16,8 @@ from founders_copilot.shared.enums import (
 )
 from founders_copilot.shared.llm_provider import LLMProvider
 from founders_copilot.shared.strategy_graph import StrategyGraphRecord
+
+logger = logging.getLogger(__name__)
 
 
 class Planner:
@@ -42,6 +46,7 @@ class Planner:
             self.state_machine.transition(PlannerState.DISPATCH)
 
         definition = self._registry.get(agent_name)
+        start = time.perf_counter()
 
         source_records: dict[str, StrategyGraphRecord] = {}
         for region in definition.manifest.reads:
@@ -64,6 +69,19 @@ class Planner:
             user_message=user_message,
             response_model=definition.response_model,
             transform=definition.transform,
+        )
+
+        # Planner-level timing (Milestone 12.4) — a superset of core/runner.py's
+        # agent-call timing: this also covers building source_records/the user
+        # message and persisting the candidate, not just the LLM call itself.
+        duration_ms = (time.perf_counter() - start) * 1000
+        logger.info(
+            "planner dispatch completed",
+            extra={
+                "agent": agent_name,
+                "region": definition.manifest.writes,
+                "duration_ms": round(duration_ms, 1),
+            },
         )
 
         self.state_machine.transition(PlannerState.VALIDATE)

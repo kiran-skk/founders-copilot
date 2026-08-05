@@ -1,7 +1,10 @@
+import logging
+import time
+import uuid
 from typing import Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
@@ -19,7 +22,11 @@ from founders_copilot.interface.schemas import (
     RunResultDTO,
 )
 from founders_copilot.interface.service import ApplicationService, LLMProviderUnavailableError
+from founders_copilot.logging_config import configure_logging, request_id_var
 from founders_copilot.shared.engagement import Engagement
+
+configure_logging()
+logger = logging.getLogger("founders_copilot.interface")
 
 app = FastAPI(title="Founder's Copilot API")
 
@@ -29,6 +36,45 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_logging(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Milestone 12.4 — a request ID (returned as X-Request-ID, and readable
+    by every log line emitted while handling this request via
+    logging_config.request_id_var) plus request timing. Not analytics —
+    developer observability for a single running instance."""
+    request_id = str(uuid.uuid4())
+    token = request_id_var.set(request_id)
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = (time.perf_counter() - start) * 1000
+        logger.exception(
+            "request failed",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "duration_ms": round(duration_ms, 1),
+            },
+        )
+        raise
+    else:
+        duration_ms = (time.perf_counter() - start) * 1000
+        logger.info(
+            "request completed",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": round(duration_ms, 1),
+            },
+        )
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        request_id_var.reset(token)
 
 
 @app.get("/health")

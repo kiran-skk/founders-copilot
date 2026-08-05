@@ -1,3 +1,5 @@
+import logging
+import time
 from collections.abc import Callable
 from uuid import UUID
 
@@ -6,6 +8,8 @@ from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.shared.agent_output import AgentOutput
 from founders_copilot.shared.llm_provider import LLMProvider
 from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
+
+logger = logging.getLogger(__name__)
 
 
 async def run_agent[T: AgentOutput, R: AgentOutput](
@@ -41,10 +45,16 @@ async def run_agent[T: AgentOutput, R: AgentOutput](
     # Execute + Validate JSON: the provider requests schema-conformant output and
     # hands it to the Response Validator (ADR-018) before returning here — a
     # non-conforming response raises ResponseValidationError before this line returns.
+    start = time.perf_counter()
     raw_output = await llm_provider.generate(
         system_prompt=system_prompt,
         user_message=user_message,
         response_model=response_model,
+    )
+    duration_ms = (time.perf_counter() - start) * 1000
+    logger.info(
+        "agent call completed",
+        extra={"agent": agent_name, "region": region, "duration_ms": round(duration_ms, 1)},
     )
 
     # Transform: deterministic post-processing (ADR-021). Identity for most agents.
