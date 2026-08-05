@@ -1,20 +1,17 @@
-import os
 from functools import lru_cache
-from pathlib import Path
 
 from fastapi import Depends
 
+from founders_copilot.config import settings
 from founders_copilot.integrations.anthropic_provider import AnthropicProvider
 from founders_copilot.interface.service import ApplicationService, LLMProviderUnavailableError
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
 from founders_copilot.planner.registry import AgentRegistry, build_default_registry
 from founders_copilot.shared.llm_provider import LLMProvider
 
-_DB_PATH = Path("founders_copilot.db")
-
 # Single shared connection for the local-first dev target (ADR-007). Revisit if/when
 # concurrent access patterns actually require per-request connections or Postgres.
-_repository = SqliteStrategyGraphRepository(_DB_PATH, check_same_thread=False)
+_repository = SqliteStrategyGraphRepository(settings.db_path, check_same_thread=False)
 _registry = build_default_registry()
 
 
@@ -44,11 +41,11 @@ def get_llm_provider() -> LLMProvider:
     the original unit test, which only exercised a mocked factory that
     assumed the SDK's construction-time behavior instead of its actual one).
     """
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    if not settings.anthropic_api_key:
         raise LLMProviderUnavailableError(
             "ANTHROPIC_API_KEY is not configured; agent dispatch is unavailable."
         )
-    return AnthropicProvider()
+    return AnthropicProvider(api_key=settings.anthropic_api_key)
 
 
 def get_service(
