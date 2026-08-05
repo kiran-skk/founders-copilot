@@ -27,7 +27,7 @@ def client(repo: SqliteStrategyGraphRepository) -> Iterator[TestClient]:
 
 
 def test_graph_snapshot_for_unknown_engagement_is_404(client: TestClient) -> None:
-    response = client.get(f"/engagement/{uuid.uuid4()}/graph")
+    response = client.get(f"/engagements/{uuid.uuid4()}/graph")
     assert response.status_code == 404
 
 
@@ -43,7 +43,7 @@ def test_graph_snapshot_reflects_current_records(
     record = repo.create_candidate(engagement.id, "research", output, provenance)
     repo.promote_record(record.record_id)
 
-    response = client.get(f"/engagement/{engagement.id}/graph")
+    response = client.get(f"/engagements/{engagement.id}/graph")
 
     assert response.status_code == 200
     body = response.json()

@@ -1,9 +1,10 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from founders_copilot.shared.enums import EventType, PlannerState, RecordStatus
+from founders_copilot.shared.enums import EngagementStatus, EventType, PlannerState, RecordStatus
 
 
 class RegionSnapshot(BaseModel):
@@ -44,3 +45,49 @@ class GraphSnapshot(BaseModel):
     stale_regions: list[str]
     capability_graph: dict[str, list[str]]
     events: list[EventSnapshot]
+
+
+class CreateEngagementRequest(BaseModel):
+    company_name: str
+    founder_brief: str
+
+
+class EngagementSummaryDTO(BaseModel):
+    """The Dashboard's DTO (Milestone 11) — never `Engagement` itself, per
+    docs/frontend_architecture.md §2a."""
+
+    engagement_id: UUID
+    company_name: str
+    status: EngagementStatus
+    planner_state: PlannerState
+    created_at: datetime
+
+
+class RunResultDTO(BaseModel):
+    engagement_id: UUID
+    status: EngagementStatus
+    dispatched_regions: list[str]
+    red_team_verdict: str | None
+    proceed_to_report: bool | None
+    stale_regions: list[str]
+
+
+class PlannerStatusDTO(BaseModel):
+    engagement_id: UUID
+    status: EngagementStatus
+    planner_state: PlannerState
+    stale_regions: list[str]
+
+
+class RegionDetailDTO(BaseModel):
+    """The Strategy Graph page's per-region detail (`GET /regions/{region}`),
+    distinct from `reporting/projection.py`'s `RegionProjection` — a sibling
+    projection for a different consumer, not a shared one
+    (docs/report_generator.md §1)."""
+
+    region: str
+    available: bool
+    current: RegionSnapshot | None
+    facts: dict[str, Any] | None
+    recommendation: dict[str, Any] | None
+    history: list[RegionHistoryEntry]

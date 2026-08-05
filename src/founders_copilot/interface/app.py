@@ -1,19 +1,25 @@
+from typing import Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 
-from founders_copilot.core.dependency_graph import find_stale_regions
-from founders_copilot.interface.dependencies import get_registry, get_repository
+from founders_copilot.interface.dependencies import get_service
 from founders_copilot.interface.schemas import (
+    CreateEngagementRequest,
+    EngagementSummaryDTO,
     EventSnapshot,
     GraphSnapshot,
+    PlannerStatusDTO,
     RegionDebugInfo,
+    RegionDetailDTO,
     RegionHistoryEntry,
     RegionSnapshot,
+    RunResultDTO,
 )
-from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
-from founders_copilot.planner.registry import AgentRegistry
+from founders_copilot.interface.service import ApplicationService, LLMProviderUnavailableError
+from founders_copilot.shared.engagement import Engagement
 
 app = FastAPI(title="Founder's Copilot API")
 
@@ -30,47 +36,81 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/engagement/{engagement_id}/graph", response_model=GraphSnapshot)
+@app.post("/engagements", response_model=EngagementSummaryDTO, status_code=201)
+def create_engagement(
+    request: CreateEngagementRequest,
+    service: ApplicationService = Depends(get_service),
+) -> EngagementSummaryDTO:
+    engagement = service.create_engagement(request.company_name, request.founder_brief)
+    return _to_engagement_summary(engagement)
+
+
+@app.get("/engagements/{engagement_id}", response_model=EngagementSummaryDTO)
+def get_engagement(
+    engagement_id: UUID, service: ApplicationService = Depends(get_service)
+) -> EngagementSummaryDTO:
+    try:
+        engagement = service.get_engagement(engagement_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
+    return _to_engagement_summary(engagement)
+
+
+@app.post("/engagements/{engagement_id}/run", response_model=RunResultDTO)
+async def run_engagement(
+    engagement_id: UUID, service: ApplicationService = Depends(get_service)
+) -> RunResultDTO:
+    try:
+        outcome = await service.run_engagement(engagement_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
+    except LLMProviderUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    red_team_recommendation = outcome.red_team_record.payload.recommendation
+    return RunResultDTO(
+        engagement_id=outcome.engagement.id,
+        status=outcome.engagement.status,
+        dispatched_regions=outcome.dispatched_regions,
+        red_team_verdict=red_team_recommendation.get("overall_verdict"),
+        proceed_to_report=red_team_recommendation.get("proceed_to_report"),
+        stale_regions=outcome.stale_regions,
+    )
+
+
+@app.get("/engagements/{engagement_id}/graph", response_model=GraphSnapshot)
 def get_engagement_graph(
-    engagement_id: UUID,
-    repository: SqliteStrategyGraphRepository = Depends(get_repository),
-    registry: AgentRegistry = Depends(get_registry),
+    engagement_id: UUID, service: ApplicationService = Depends(get_service)
 ) -> GraphSnapshot:
     """The Developer Debug View (Milestone 4.5) — browsable via FastAPI's `/docs`."""
     try:
-        engagement = repository.get_engagement(engagement_id)
+        data = service.get_graph_data(engagement_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Engagement not found") from exc
 
-    # founder_input is written directly by the interface layer, not an agent, so it
-    # has no entry in the registry's writer_map — included explicitly here.
-    known_regions = {"founder_input"} | set(registry.writer_map())
-    regions = []
-    for region in sorted(known_regions):
-        history = repository.get_history(engagement_id, region)
-        current = repository.get_current(engagement_id, region)
-        regions.append(
-            RegionDebugInfo(
-                region=region,
-                current=(
-                    RegionSnapshot(
-                        version=current.version,
-                        record_status=current.record_status,
-                        confidence=current.payload.confidence,
-                    )
-                    if current is not None
-                    else None
-                ),
-                history=[
-                    RegionHistoryEntry(
-                        version=r.version,
-                        record_status=r.record_status,
-                        confidence=r.payload.confidence,
-                    )
-                    for r in history
-                ],
-            )
+    regions = [
+        RegionDebugInfo(
+            region=region,
+            current=(
+                RegionSnapshot(
+                    version=current.version,
+                    record_status=current.record_status,
+                    confidence=current.payload.confidence,
+                )
+                if (current := data.current_by_region[region]) is not None
+                else None
+            ),
+            history=[
+                RegionHistoryEntry(
+                    version=r.version,
+                    record_status=r.record_status,
+                    confidence=r.payload.confidence,
+                )
+                for r in data.history_by_region[region]
+            ],
         )
+        for region in data.known_regions
+    ]
 
     events = [
         EventSnapshot(
@@ -80,14 +120,97 @@ def get_engagement_graph(
             planner_state=e.planner_state,
             message=e.message,
         )
-        for e in repository.get_events(engagement_id)
+        for e in data.events
     ]
 
     return GraphSnapshot(
-        engagement_id=engagement.id,
-        planner_state=engagement.current_planner_state,
+        engagement_id=data.engagement.id,
+        planner_state=data.engagement.current_planner_state,
         regions=regions,
-        stale_regions=find_stale_regions(repository, engagement_id),
-        capability_graph=registry.capability_graph(),
+        stale_regions=data.stale_regions,
+        capability_graph=data.capability_graph,
         events=events,
+    )
+
+
+@app.get("/engagements/{engagement_id}/regions/{region}", response_model=RegionDetailDTO)
+def get_region(
+    engagement_id: UUID, region: str, service: ApplicationService = Depends(get_service)
+) -> RegionDetailDTO:
+    detail = service.get_region(engagement_id, region)
+    current = detail.current
+    return RegionDetailDTO(
+        region=detail.region,
+        available=current is not None,
+        current=(
+            RegionSnapshot(
+                version=current.version,
+                record_status=current.record_status,
+                confidence=current.payload.confidence,
+            )
+            if current is not None
+            else None
+        ),
+        facts=current.payload.facts if current is not None else None,
+        recommendation=current.payload.recommendation if current is not None else None,
+        history=[
+            RegionHistoryEntry(
+                version=r.version, record_status=r.record_status, confidence=r.payload.confidence
+            )
+            for r in detail.history
+        ],
+    )
+
+
+@app.get("/engagements/{engagement_id}/events", response_model=list[EventSnapshot])
+def get_events(
+    engagement_id: UUID, service: ApplicationService = Depends(get_service)
+) -> list[EventSnapshot]:
+    return [
+        EventSnapshot(
+            event_type=e.event_type,
+            timestamp=e.timestamp,
+            agent=e.agent,
+            planner_state=e.planner_state,
+            message=e.message,
+        )
+        for e in service.get_events(engagement_id)
+    ]
+
+
+@app.get("/engagements/{engagement_id}/planner", response_model=PlannerStatusDTO)
+def get_planner_status(
+    engagement_id: UUID, service: ApplicationService = Depends(get_service)
+) -> PlannerStatusDTO:
+    try:
+        engagement, stale_regions = service.get_planner_status(engagement_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
+    return PlannerStatusDTO(
+        engagement_id=engagement.id,
+        status=engagement.status,
+        planner_state=engagement.current_planner_state,
+        stale_regions=stale_regions,
+    )
+
+
+@app.get("/engagements/{engagement_id}/report")
+def get_report(
+    engagement_id: UUID,
+    format: Literal["markdown", "pdf"] = "markdown",
+    service: ApplicationService = Depends(get_service),
+) -> Response:
+    content = service.get_report(engagement_id, format)
+    if format == "pdf":
+        return Response(content=content, media_type="application/pdf")
+    return PlainTextResponse(content=content)
+
+
+def _to_engagement_summary(engagement: Engagement) -> EngagementSummaryDTO:
+    return EngagementSummaryDTO(
+        engagement_id=engagement.id,
+        company_name=engagement.company_name,
+        status=engagement.status,
+        planner_state=engagement.current_planner_state,
+        created_at=engagement.created_at,
     )

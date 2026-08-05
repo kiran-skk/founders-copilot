@@ -2,7 +2,7 @@
 
 Each milestone is a vertical slice that leaves the application runnable. Each numbered task is small enough to be one build step. See `CLAUDE.md` for the Definition of Done and Commit Discipline that apply after every milestone, and `docs/ARCHITECTURE_DECISIONS.md` for the rationale behind the choices referenced here.
 
-**Execution order** (sections below stay numbered by content area, not build order): 1, 2, 3, 4, 5, 6, 3.5, 7, 8, 9, 10, 11, 12. The frontend (3.5) was deliberately pushed past Milestones 4-6 — cross-agent cascade invalidation is the system's actual differentiator, and it needed to exist before a UI was worth building on top of it.
+**Execution order** (sections below stay numbered by content area, not build order): 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12. Milestone 3.5 (a thin vertical-slice frontend, originally planned between 6 and 7) was never built — work went straight from 6 to 7. Its original purpose (catch API shape mistakes early, before more agents were built on top of them) is moot now that the full 11-agent chain already works end-to-end against 55+ passing tests; its actual undelivered scope (a `web/` app, an HTTP execution surface) is folded into Milestone 11 instead of being built separately after the fact.
 
 ## Milestone 1 — Boot
 1.1 Init Python project (`uv`, `ruff`+`mypy` config, src-layout)
@@ -82,15 +82,22 @@ RETRY_AGENT looping stays Milestone 9 scope (9.2/9.4 already own Planner resilie
 10.3 Markdown + PDF export
 10.4 No-drift test: report matches underlying CURRENT records exactly
 
-## Milestone 11 — Full frontend build-out
-Builds on the Milestone 3.5 thin slice rather than starting from zero.
-11.1 Apply the locked design system (Tailwind, shadcn/ui, Framer Motion) to the existing `web/` app
-11.2 Engagement dashboard (list/create/compare Engagements and Runs — ADR-015)
-11.3 Timeline view polish, animated via Framer Motion
-11.4 Full Planner/agent state visualization across all 12 agents
+## Milestone 11 — Application Layer (HTTP API + Next.js UI)
+Renamed from "Full frontend build-out" (see docs/frontend_architecture.md §0): everything built through Milestone 10 has only ever been exercised through Python (tests, not HTTP). There is no execution API and no `web/` app — this milestone builds the application boundary, not just a UI on top of one that already exists.
+11.1 Application API: `POST /engagements`, `POST /engagements/{id}/run` (synchronous — see known limitation below), `GET /engagements/{id}`, `GET /engagements/{id}/events`, `GET /engagements/{id}/report`, `GET /engagements/{id}/planner`, `GET /engagements/{id}/regions/{region}`. `GET /engagements/{id}/graph` already exists (Milestone 4.5) — kept as-is.
+11.2 API DTOs: every new endpoint returns its own response schema (extending the pattern `interface/schemas.py` already established with `GraphSnapshot`) — React never depends on internal backend models directly, so a future backend refactor doesn't break the frontend.
+11.3 Next.js scaffold (Tailwind, shadcn/ui, Framer Motion) — the actual Milestone 3.5 deliverable, built now instead of earlier
+11.4 Dashboard page (list/create Engagements)
+11.5 Strategy Graph page (region grid, using `GET /regions/{region}` per-card)
+11.6 Timeline page
+11.7 Planner page (state + run trigger)
+11.8 Report page (Markdown view + PDF download link)
+11.9 Polish
+
+**Known limitation, documented not solved:** `POST /engagements/{id}/run` is synchronous and blocking — no background worker, no job queue, no websocket updates. Real LLM calls take real wall-clock time; if a full engagement's chain proves too slow for a blocking HTTP call in practice, that's Milestone 12 scope to reconsider, not something to build speculatively now.
 
 ## Milestone 12 — Hardening
-12.1 End-to-end test suite across the full engagement lifecycle
+12.1 End-to-end test suite across the full engagement lifecycle — specifically an HTTP-level test through the real `ApplicationService`/`Planner`/`Repository` (only the LLM provider faked): `POST /engagements` → `POST /run` → `GET /graph` → `GET /report`, asserting the report's content traces back to specific agent output. The highest-value regression test in the repo once it exists (Milestone 11 review).
 12.2 Deployment target decision + setup
 12.3 README and setup docs
 12.4 Bug-fix pass
