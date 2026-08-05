@@ -98,15 +98,19 @@ export function getPlannerStatus(engagementId: string): Promise<PlannerStatusDTO
   return request<PlannerStatusDTO>(`/engagements/${engagementId}/planner`);
 }
 
-export function getReportMarkdown(engagementId: string): Promise<string> {
-  return fetch(`${API_BASE_URL}/engagements/${engagementId}/report?format=markdown`).then(
-    (response) => {
-      if (!response.ok) {
-        throw new ApiError(response.statusText, response.status);
-      }
-      return response.text();
-    },
+export async function getReportMarkdown(engagementId: string): Promise<string> {
+  const response = await fetch(
+    `${API_BASE_URL}/engagements/${engagementId}/report?format=markdown`,
   );
+  if (!response.ok) {
+    // Mirrors request()'s error parsing — a plain fetch here (not through
+    // request()) because a successful response is text, not JSON, but an
+    // error response is still JSON and should be parsed the same way.
+    const body = await response.json().catch(() => null);
+    const detail = typeof body?.detail === "string" ? body.detail : response.statusText;
+    throw new ApiError(detail, response.status);
+  }
+  return response.text();
 }
 
 /** Not fetched via JS — used directly as an `<a href>` for the PDF download
