@@ -1,5 +1,8 @@
-import { EmptyState } from "@/components/common/EmptyState";
+import { Suspense } from "react";
+
+import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DashboardView } from "@/features/dashboard/DashboardView";
 import { PageContainer } from "@/components/layout/PageContainer";
 
 export default function DashboardPage() {
@@ -9,10 +12,12 @@ export default function DashboardPage() {
         title="Dashboard"
         description="Create an engagement and track its progress."
       />
-      <EmptyState
-        title="No engagement yet"
-        description="Wiring this page to POST /engagements and GET /engagements/{id} is Phase B.3."
-      />
+      {/* DashboardView reads the active engagement ID from the URL
+          (useSearchParams via useEngagementId) — Next.js requires a Suspense
+          boundary around that during static prerendering. */}
+      <Suspense fallback={<LoadingState lines={4} />}>
+        <DashboardView />
+      </Suspense>
     </PageContainer>
   );
 }
