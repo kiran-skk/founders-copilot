@@ -1,19 +1,27 @@
 from uuid import UUID
 
-from founders_copilot.core import dependency_graph, lifecycle
+from founders_copilot.core import dependency_graph, events, lifecycle
 from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.core.runner import run_agent
 from founders_copilot.planner.registry import AgentRegistry
 from founders_copilot.planner.state_machine import PlannerStateMachine
-from founders_copilot.shared.enums import AgentStatus, PlannerState
+from founders_copilot.shared.enums import (
+    AgentStatus,
+    EngagementStatus,
+    EventType,
+    IssueSeverity,
+    PlannerState,
+)
 from founders_copilot.shared.llm_provider import LLMProvider
 from founders_copilot.shared.strategy_graph import StrategyGraphRecord
 
 
 class Planner:
     """Orchestrates agent execution and applies Planner Validation to it (Phase 4,
-    ADR-011). RETRY_AGENT looping and REQUEST_FOUNDER_INPUT escalation are
-    Milestone 6/9 scope — non-SUCCESS candidates are currently left unpromoted.
+    ADR-011). REQUEST_FOUNDER_INPUT escalation for a raw provider/API failure
+    mid-chain (independent of any Red Team finding) remains unimplemented —
+    `core/runner.py` has no retry-on-exception path today; only Red-Team-driven
+    retries (`resolve_red_team`, Milestone 9) are wired up.
     """
 
     def __init__(
@@ -112,3 +120,105 @@ class Planner:
                     break
 
         return results
+
+    async def resolve_red_team(self, engagement_id: UUID, run_id: UUID) -> StrategyGraphRecord:
+        """Dispatches Red Team and, if it reports a BLOCKING issue, re-dispatches
+        the specialist region(s) it names — bounded by each named agent's own
+        `max_retries` — re-checking Red Team after each attempt until either no
+        BLOCKING issue remains or a named region's retries are exhausted, at which
+        point the Planner escalates to REQUEST_FOUNDER_INPUT (ADR-013) rather than
+        looping forever or silently proceeding (docs/red_team_resilience.md,
+        ADR-024, ADR-025).
+
+        The Planner only ever reacts to `severity` and `suggested_reruns` — never
+        to the semantic content of `evidence` or any agent's `recommendation`
+        (ADR-025). Resolving a contradiction is always the named specialist
+        agent's job, never Red Team's and never the Planner's own (ADR-024).
+        """
+        writer_map = self._registry.writer_map()
+        canonical_order = self._registry.agent_names()
+        retry_counts: dict[str, int] = {}
+        max_cycles = len(writer_map) * 2
+
+        red_team_record = await self.dispatch(engagement_id, run_id, "red_team")
+
+        for _ in range(max_cycles):
+            issues = red_team_record.payload.facts.get("issues_found", [])
+            blocking = [i for i in issues if i.get("severity") == IssueSeverity.BLOCKING.value]
+            if not blocking:
+                return red_team_record
+
+            candidates = {
+                region
+                for issue in blocking
+                for region in issue.get("suggested_reruns", [])
+                if region in writer_map
+            }
+            rerun_regions = sorted(
+                candidates, key=lambda region: canonical_order.index(writer_map[region])
+            )
+            if not rerun_regions:
+                await self._escalate(
+                    engagement_id,
+                    run_id,
+                    red_team_record,
+                    "Red Team found a blocking issue but could not identify a "
+                    "responsible region to rerun.",
+                )
+                return red_team_record
+
+            budget_exhausted = False
+            for region in rerun_regions:
+                agent_name = writer_map[region]
+                max_retries = self._registry.get(agent_name).manifest.max_retries
+                retry_counts[region] = retry_counts.get(region, 0) + 1
+                if retry_counts[region] > max_retries:
+                    budget_exhausted = True
+                    continue
+                await self.dispatch(engagement_id, run_id, agent_name)
+                events.emit(
+                    self._repository,
+                    engagement_id,
+                    run_id,
+                    EventType.RETRY_TRIGGERED,
+                    message=(
+                        f"Retrying {agent_name} after Red Team flagged a blocking "
+                        f"issue (attempt {retry_counts[region]}/{max_retries})"
+                    ),
+                    agent=agent_name,
+                )
+
+            if budget_exhausted:
+                await self._escalate(
+                    engagement_id,
+                    run_id,
+                    red_team_record,
+                    "A Red Team blocking issue persisted after exhausting retries "
+                    "for its suggested region(s).",
+                )
+                return red_team_record
+
+            red_team_record = await self.dispatch(engagement_id, run_id, "red_team")
+
+        await self._escalate(
+            engagement_id,
+            run_id,
+            red_team_record,
+            "Red Team review did not converge within the bounded number of review cycles.",
+        )
+        return red_team_record
+
+    async def _escalate(
+        self, engagement_id: UUID, run_id: UUID, red_team_record: StrategyGraphRecord, reason: str
+    ) -> None:
+        self._repository.update_engagement_status(
+            engagement_id, EngagementStatus.AWAITING_FOUNDER_INPUT
+        )
+        events.emit(
+            self._repository,
+            engagement_id,
+            run_id,
+            EventType.FOUNDER_INPUT_REQUESTED,
+            message=reason,
+            record_id=red_team_record.record_id,
+        )

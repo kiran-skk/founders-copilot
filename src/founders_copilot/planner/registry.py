@@ -31,8 +31,10 @@ class AgentRegistry:
 
 
 def build_default_registry() -> AgentRegistry:
-    """Registers every agent that exists so far. Grows by one line per agent as
-    Milestone 9 adds Red Team — the Planner never changes."""
+    """Registers every agent in the system, in dependency order. That order is
+    also what `Planner.resolve_red_team()` relies on to rerun multiple
+    Red-Team-named regions in dependency order (Milestone 9) — not hand-maintained
+    separately."""
     from founders_copilot.agents.competitive_intel.agent import COMPETITIVE_INTEL_AGENT
     from founders_copilot.agents.customer_discovery.agent import CUSTOMER_DISCOVERY_AGENT
     from founders_copilot.agents.founder_decision.agent import FOUNDER_DECISION_AGENT
@@ -42,6 +44,7 @@ def build_default_registry() -> AgentRegistry:
     from founders_copilot.agents.messaging.agent import MESSAGING_AGENT
     from founders_copilot.agents.pricing.agent import PRICING_AGENT
     from founders_copilot.agents.product.agent import PRODUCT_AGENT
+    from founders_copilot.agents.red_team.agent import RED_TEAM_AGENT
     from founders_copilot.agents.research.agent import RESEARCH_AGENT
 
     registry = AgentRegistry()
@@ -55,4 +58,5 @@ def build_default_registry() -> AgentRegistry:
     registry.register(GTM_STRATEGY_AGENT)
     registry.register(FOUNDER_DECISION_AGENT)
     registry.register(INVESTOR_AGENT)
+    registry.register(RED_TEAM_AGENT)
     return registry

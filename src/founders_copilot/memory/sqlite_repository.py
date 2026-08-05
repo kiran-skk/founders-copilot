@@ -103,6 +103,14 @@ class SqliteStrategyGraphRepository:
             root_founder_input_version=row["root_founder_input_version"],
         )
 
+    def update_engagement_status(self, engagement_id: UUID, status: EngagementStatus) -> Engagement:
+        self._conn.execute(
+            "UPDATE engagements SET status = ? WHERE id = ?",
+            (status.value, str(engagement_id)),
+        )
+        self._conn.commit()
+        return self.get_engagement(engagement_id)
+
     def create_run(self, engagement_id: UUID, trigger: str) -> Run:
         count_row = self._conn.execute(
             "SELECT COUNT(*) AS n FROM runs WHERE engagement_id = ?", (str(engagement_id),)

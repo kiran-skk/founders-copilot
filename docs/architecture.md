@@ -23,8 +23,10 @@ Planner → Research → Product → Customer Discovery → Competitive Intel �
         → Report Generator (deterministic, not an agent)
 ```
 
-**Planner state machine:** `DISPATCH → VALIDATE → (ACCEPT | RETRY | ESCALATE) → next DISPATCH or COMPLETE`
+**Planner state machine:** `DISPATCH → VALIDATE → (ACCEPT | RETRY) → next DISPATCH or COMPLETE`
 **Planner decisions:** `RUN_AGENT | RETRY_AGENT | REQUEST_FOUNDER_INPUT | STOP | GENERATE_REPORT`
+
+Escalation (Milestone 9) is not a `PlannerState` leaf — it's `PlannerDecision.REQUEST_FOUNDER_INPUT` combined with an `EngagementStatus` transition to `AWAITING_FOUNDER_INPUT`. The per-dispatch state machine only ever tracks whether one agent's own call is in flight, validated, or accepted; escalating is a Run/Engagement-level outcome, not another leaf of that per-dispatch cycle.
 
 Agents are never imported directly — Planner dispatches through an `AgentRegistry` keyed by agent name, built from each agent's `AgentManifest` (reads/writes/retryable/max_retries/critical). The dependency graph between agents is derived from manifests, not hand-maintained.
 

@@ -57,6 +57,17 @@ class RunStatus(StrEnum):
     FAILED = "failed"
 
 
+class IssueSeverity(StrEnum):
+    """Severity of a Red Team finding (Phase 4, ADR-009, Milestone 9). Only two
+    levels: BLOCKING warrants a Planner-triggered rerun, WARNING is carried into
+    the report as-is. A third "informational" tier was considered and rejected
+    (docs/red_team_resilience.md §2) — anything not worth acting on and not
+    worth showing the founder isn't a finding at all."""
+
+    BLOCKING = "blocking"
+    WARNING = "warning"
+
+
 class EventType(StrEnum):
     """Append-only narration of what happened during a Run (ADR-010)."""
 

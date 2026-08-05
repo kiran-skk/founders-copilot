@@ -94,6 +94,7 @@ Builds on the Milestone 3.5 thin slice rather than starting from zero.
 12.2 Deployment target decision + setup
 12.3 README and setup docs
 12.4 Bug-fix pass
+12.5 Provider/API-failure resilience — a raw `LLMProvider.generate()` exception or timeout mid-chain, independent of any Red Team finding (roadmap 9.4's original scope, deliberately not built in Milestone 9: `core/runner.py` has no retry-on-exception path today). Belongs in the Agent Runner layer with its own retry/backoff/escalate shape, distinct from Red Team's reasoning-contradiction retry loop (`Planner.resolve_red_team`).
 
 ## Future considerations (not scheduled — logged from Milestone 3 review)
 - `AgentDefinition` should load prompts via `prompt_path: Path` rather than embedding `system_prompt: str` at import time — enables prompt versioning, A/B, overrides, localization, caching. Revisit next time `AgentDefinition` is touched.
@@ -109,3 +110,4 @@ Builds on the Milestone 3.5 thin slice rather than starting from zero.
 - Agents should eventually receive a compact, purpose-built context (a Context Builder step) instead of raw concatenated upstream outputs — matters once context windows start being a real constraint, likely around Milestone 8.
 - Strategy Graph records should eventually carry a `semantic_hash` so a new version with unchanged *meaning* doesn't trigger a cascade re-run — smarter than the current pure version-number staleness check, but real complexity (what counts as "unchanged meaning" is itself a judgment call).
 - `run_sequence()` should eventually generalize into an `ExecutionPlan` abstraction (supporting parallel branches, e.g. Pricing + Messaging concurrently) rather than a fixed ordered list — not needed until an agent pair actually has no dependency between them.
+- Milestone 9 review: `Planner.resolve_red_team()` currently encodes retry count, dependency ordering, retry exhaustion, and escalation directly. Extract into a `RetryPolicy` (`should_retry`, `next_regions`, `should_escalate`) so the Planner reads a policy decision rather than encoding the rules itself — only after Milestone 12, once it's clear whether more than one retry strategy is actually needed.

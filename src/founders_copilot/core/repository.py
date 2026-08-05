@@ -3,6 +3,7 @@ from uuid import UUID
 
 from founders_copilot.shared.agent_output import AgentOutput
 from founders_copilot.shared.engagement import Engagement, Run
+from founders_copilot.shared.enums import EngagementStatus
 from founders_copilot.shared.events import Event
 from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
 
@@ -18,6 +19,10 @@ class StrategyGraphRepository(Protocol):
     def create_engagement(self, company_name: str) -> Engagement: ...
 
     def get_engagement(self, engagement_id: UUID) -> Engagement: ...
+
+    def update_engagement_status(
+        self, engagement_id: UUID, status: EngagementStatus
+    ) -> Engagement: ...
 
     def create_run(self, engagement_id: UUID, trigger: str) -> Run: ...
 
