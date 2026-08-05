@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -63,3 +64,12 @@ def test_report_pdf_format(client: TestClient, repo: SqliteStrategyGraphReposito
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+
+
+def test_unknown_engagement_is_404_not_a_crash(client: TestClient) -> None:
+    # build_projection() calls repository.get_engagement(), which raises
+    # KeyError for an unknown ID — the route must map that to 404, not let it
+    # propagate as an unhandled 500 (the actual bug this test guards against,
+    # found via real-backend verification during Phase B, not by inspection).
+    response = client.get(f"/engagements/{uuid.uuid4()}/report")
+    assert response.status_code == 404

@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -58,3 +59,13 @@ def test_events_for_engagement_with_no_activity_is_empty(
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_unknown_engagement_is_404_not_an_empty_event_list(client: TestClient) -> None:
+    # Distinct from the case above: a real engagement with no activity yet is
+    # a legitimate 200/[]. An engagement that doesn't exist at all must not be
+    # silently indistinguishable from that — repository.get_events() returns
+    # [] for any engagement_id without checking it exists, so
+    # ApplicationService.get_events checks first.
+    response = client.get(f"/engagements/{uuid.uuid4()}/events")
+    assert response.status_code == 404

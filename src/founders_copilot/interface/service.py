@@ -137,6 +137,11 @@ class ApplicationService:
         )
 
     def get_events(self, engagement_id: UUID) -> list[Event]:
+        # get_events(unknown_id) would otherwise just return [] — indistinguishable
+        # from "no events yet" for a real engagement. Checking existence first
+        # (raises KeyError, mapped to 404 by the route) keeps that a genuinely
+        # different case from "this engagement doesn't exist."
+        self._repository.get_engagement(engagement_id)
         return self._repository.get_events(engagement_id)
 
     def get_planner_status(self, engagement_id: UUID) -> tuple[Engagement, list[str]]:
@@ -145,6 +150,9 @@ class ApplicationService:
         return engagement, stale_regions
 
     def get_region(self, engagement_id: UUID, region: str) -> RegionDetail:
+        # Same existence check as get_events, same reason: get_current/get_history
+        # return None/[] for any unknown engagement_id without checking it exists.
+        self._repository.get_engagement(engagement_id)
         current = self._repository.get_current(engagement_id, region)
         history = self._repository.get_history(engagement_id, region)
         return RegionDetail(region=region, current=current, history=history)
@@ -152,6 +160,8 @@ class ApplicationService:
     def get_report(
         self, engagement_id: UUID, report_format: Literal["markdown", "pdf"]
     ) -> bytes | str:
+        # build_projection() itself calls repository.get_engagement() and lets
+        # KeyError propagate for an unknown ID — the route maps it to 404.
         projection = build_projection(self._repository, engagement_id)
         if report_format == "pdf":
             return render_pdf(projection)

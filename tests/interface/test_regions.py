@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -64,3 +65,13 @@ def test_missing_region_is_unavailable_not_404(
     assert body["current"] is None
     assert body["facts"] is None
     assert body["history"] == []
+
+
+def test_unknown_engagement_is_404_not_an_unavailable_region(client: TestClient) -> None:
+    # Distinct from the case above: a real engagement with an unpopulated
+    # region is a legitimate 200/available=False. An engagement that doesn't
+    # exist at all must not be silently indistinguishable from that —
+    # get_current/get_history return None/[] for any engagement_id without
+    # checking it exists, so ApplicationService.get_region checks first.
+    response = client.get(f"/engagements/{uuid.uuid4()}/regions/research")
+    assert response.status_code == 404

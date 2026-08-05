@@ -137,7 +137,10 @@ def get_engagement_graph(
 def get_region(
     engagement_id: UUID, region: str, service: ApplicationService = Depends(get_service)
 ) -> RegionDetailDTO:
-    detail = service.get_region(engagement_id, region)
+    try:
+        detail = service.get_region(engagement_id, region)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
     current = detail.current
     return RegionDetailDTO(
         region=detail.region,
@@ -166,6 +169,10 @@ def get_region(
 def get_events(
     engagement_id: UUID, service: ApplicationService = Depends(get_service)
 ) -> list[EventSnapshot]:
+    try:
+        events = service.get_events(engagement_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
     return [
         EventSnapshot(
             event_type=e.event_type,
@@ -174,7 +181,7 @@ def get_events(
             planner_state=e.planner_state,
             message=e.message,
         )
-        for e in service.get_events(engagement_id)
+        for e in events
     ]
 
 
@@ -200,7 +207,10 @@ def get_report(
     format: Literal["markdown", "pdf"] = "markdown",
     service: ApplicationService = Depends(get_service),
 ) -> Response:
-    content = service.get_report(engagement_id, format)
+    try:
+        content = service.get_report(engagement_id, format)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Engagement not found") from exc
     if format == "pdf":
         return Response(content=content, media_type="application/pdf")
     return PlainTextResponse(content=content)
