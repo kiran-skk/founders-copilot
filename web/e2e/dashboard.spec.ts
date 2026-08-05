@@ -11,7 +11,7 @@ test.describe("Dashboard", () => {
     await expect(page.getByLabel("Engagement ID")).toBeVisible();
   });
 
-  test("a known engagement ID shows the success card", async ({ page }) => {
+  test("a known engagement ID shows the success card and planner section", async ({ page }) => {
     await page.route(`**/engagements/${VALID_ID}`, async (route) => {
       await route.fulfill({
         status: 200,
@@ -25,14 +25,63 @@ test.describe("Dashboard", () => {
         }),
       });
     });
+    await page.route(`**/engagements/${VALID_ID}/planner`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          status: "draft",
+          planner_state: "dispatch",
+          stale_regions: ["pricing", "messaging"],
+        }),
+      });
+    });
 
     await page.goto("/dashboard");
     await page.getByLabel("Engagement ID").fill(VALID_ID);
     await page.getByRole("button", { name: "Load" }).click();
 
     await expect(page.getByText("Stripe")).toBeVisible();
-    await expect(page.getByText("dispatch")).toBeVisible();
     await expect(page.getByText("No engagement selected")).not.toBeVisible();
+
+    await expect(page.getByRole("main").getByText("Planner", { exact: true })).toBeVisible();
+    await expect(page.getByText("pricing")).toBeVisible();
+    await expect(page.getByText("messaging")).toBeVisible();
+  });
+
+  test("no stale regions renders 'None' rather than an empty list", async ({ page }) => {
+    await page.route(`**/engagements/${VALID_ID}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          company_name: "Stripe",
+          status: "in_progress",
+          planner_state: "complete",
+          created_at: "2026-01-01T00:00:00Z",
+        }),
+      });
+    });
+    await page.route(`**/engagements/${VALID_ID}/planner`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: VALID_ID,
+          status: "in_progress",
+          planner_state: "complete",
+          stale_regions: [],
+        }),
+      });
+    });
+
+    await page.goto("/dashboard");
+    await page.getByLabel("Engagement ID").fill(VALID_ID);
+    await page.getByRole("button", { name: "Load" }).click();
+
+    await expect(page.getByText("None")).toBeVisible();
   });
 
   test("an unknown engagement ID shows the error card, not the empty state", async ({

@@ -7,14 +7,15 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
+import { PlannerStatusSection } from "@/features/dashboard/PlannerStatusSection";
 import { useEngagement } from "@/features/dashboard/useEngagement";
 import { useEngagementId } from "@/hooks/useEngagementId";
 import { ApiError } from "@/lib/api";
 
 /**
- * Exercises all four query states from docs/web_architecture.md §5. Only
- * wires GET /engagements/{id} — no graph, report, events, or planner
- * polling here (Phase B.3's deliberate boundary).
+ * Exercises all four query states from docs/web_architecture.md §5.
+ * Wires GET /engagements/{id} (Phase B.3) and GET /engagements/{id}/planner
+ * (Phase B.4) — no graph, report, or events yet, and no new navigation.
  */
 export function DashboardView() {
   const { engagementId, setEngagementId, clearEngagementId } = useEngagementId();
@@ -52,32 +53,35 @@ export function DashboardView() {
 
   const engagement = query.data;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{engagement.company_name}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="w-32 shrink-0 text-muted-foreground">Status</span>
-          <StatusBadge status={engagement.status} />
-        </div>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="w-32 shrink-0 text-muted-foreground">Planner state</span>
-          <StatusBadge status={engagement.planner_state} />
-        </div>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="w-32 shrink-0 text-muted-foreground">Created</span>
-          <span>{new Date(engagement.created_at).toLocaleString()}</span>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2 self-start"
-          onClick={clearEngagementId}
-        >
-          Change engagement
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>{engagement.company_name}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-32 shrink-0 text-muted-foreground">Status</span>
+            <StatusBadge status={engagement.status} />
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-32 shrink-0 text-muted-foreground">Planner state</span>
+            <StatusBadge status={engagement.planner_state} />
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-32 shrink-0 text-muted-foreground">Created</span>
+            <span>{new Date(engagement.created_at).toLocaleString()}</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 self-start"
+            onClick={clearEngagementId}
+          >
+            Change engagement
+          </Button>
+        </CardContent>
+      </Card>
+      <PlannerStatusSection engagementId={engagementId} />
+    </div>
   );
 }
