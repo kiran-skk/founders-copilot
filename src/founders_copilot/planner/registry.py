@@ -32,11 +32,13 @@ class AgentRegistry:
 
 def build_default_registry() -> AgentRegistry:
     """Registers every agent that exists so far. Grows by one line per agent as
-    Milestones 7-9 add them — the Planner never changes."""
+    Milestone 9 adds Red Team — the Planner never changes."""
     from founders_copilot.agents.competitive_intel.agent import COMPETITIVE_INTEL_AGENT
     from founders_copilot.agents.customer_discovery.agent import CUSTOMER_DISCOVERY_AGENT
+    from founders_copilot.agents.founder_decision.agent import FOUNDER_DECISION_AGENT
     from founders_copilot.agents.gtm_strategy.agent import GTM_STRATEGY_AGENT
     from founders_copilot.agents.icp_scoring.agent import ICP_SCORING_AGENT
+    from founders_copilot.agents.investor.agent import INVESTOR_AGENT
     from founders_copilot.agents.messaging.agent import MESSAGING_AGENT
     from founders_copilot.agents.pricing.agent import PRICING_AGENT
     from founders_copilot.agents.product.agent import PRODUCT_AGENT
@@ -51,4 +53,6 @@ def build_default_registry() -> AgentRegistry:
     registry.register(PRICING_AGENT)
     registry.register(MESSAGING_AGENT)
     registry.register(GTM_STRATEGY_AGENT)
+    registry.register(FOUNDER_DECISION_AGENT)
+    registry.register(INVESTOR_AGENT)
     return registry
