@@ -23,4 +23,7 @@ ENV FOUNDERS_COPILOT_DB_PATH=/app/data/founders_copilot.db
 
 EXPOSE 8000
 
-CMD ["uvicorn", "founders_copilot.interface.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form (not exec/JSON-array) so $PORT is expanded — required for hosts
+# like Railway that inject a dynamic PORT and route to whatever it's set to.
+# Falls back to 8000 for docker-compose / local `docker run`, which don't set it.
+CMD uvicorn founders_copilot.interface.app:app --host 0.0.0.0 --port ${PORT:-8000}
