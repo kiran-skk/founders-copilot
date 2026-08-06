@@ -111,6 +111,10 @@ async def run_engagement(
     try:
         outcome = await service.run_engagement(engagement_id)
     except KeyError as exc:
+        # `from exc` preserves the chain on the exception object, but the
+        # 404 response and the request-completed log line never surface
+        # it — so it's otherwise invisible which lookup actually failed.
+        logger.warning("run_engagement: lookup failed", extra={"error": str(exc)})
         raise HTTPException(status_code=404, detail="Engagement not found") from exc
     except LLMProviderUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
