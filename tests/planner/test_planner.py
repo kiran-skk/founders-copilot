@@ -28,6 +28,23 @@ class _FakeLLMProvider:
         return self._response
 
 
+class _SequentialLLMProvider:
+    """Test double returning one canned response per call, in order —
+    for scenarios that dispatch more than one agent in sequence."""
+
+    def __init__(self, responses: list[BaseModel]) -> None:
+        self._responses = list(responses)
+        self._index = 0
+
+    async def generate(
+        self, *, system_prompt: str, user_message: str, response_model: type[T]
+    ) -> T:
+        response = self._responses[self._index]
+        self._index += 1
+        assert isinstance(response, response_model)
+        return response  # type: ignore[return-value]
+
+
 def _seed_founder_input(
     repository: StrategyGraphRepository, engagement_id: UUID, run_id: UUID, raw_input: str
 ) -> None:
@@ -90,3 +107,48 @@ async def test_dispatch_leaves_low_confidence_candidate_unpromoted() -> None:
     assert record.record_status == RecordStatus.CANDIDATE
     assert repo.get_current(engagement.id, "research") is None
     assert planner.state_machine.state == PlannerState.RETRY
+
+
+async def test_dispatch_after_a_retry_state_does_not_crash_the_state_machine() -> None:
+    """Regression test: dispatch()'s reset guard only handled resuming from
+    ACCEPT, not RETRY, even though RETRY -> DISPATCH is an already-legal
+    transition. A second dispatch() call right after one that left an
+    unpromoted (non-SUCCESS) candidate crashed with "Illegal Planner
+    transition: retry -> validate" — found live during a founder-level
+    end-to-end test where two consecutive real agent calls legitimately
+    produced non-SUCCESS output.
+
+    Dispatches "research" twice (rather than research -> product) so this
+    isolates the state-machine bug from the separate, still-open question of
+    what should happen when a *dependent* agent's required upstream input
+    isn't promoted (research only reads founder_input, always present here;
+    product would additionally read research, which a second real KeyError
+    surfaces if that upstream promotion gap is exercised instead)."""
+    repo = SqliteStrategyGraphRepository(":memory:")
+    engagement = repo.create_engagement("Stripe")
+    run = repo.create_run(engagement.id, "initial")
+    _seed_founder_input(repo, engagement.id, run.id, "Something vague.")
+
+    low_confidence_research = ResearchOutput(
+        status=AgentStatus.LOW_CONFIDENCE,
+        confidence=20,
+        confidence_reason="Founder input too vague to research meaningfully",
+        facts=ResearchFacts(market_summary="Insufficient information."),
+    )
+    successful_research = ResearchOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=80,
+        confidence_reason="Clear enough on the second pass",
+        facts=ResearchFacts(market_summary="A real market."),
+    )
+    provider = _SequentialLLMProvider([low_confidence_research, successful_research])
+    planner = Planner(repo, provider, build_default_registry())
+
+    first = await planner.dispatch(engagement.id, run.id, "research")
+    assert first.record_status == RecordStatus.CANDIDATE
+    assert planner.state_machine.state == PlannerState.RETRY
+
+    second = await planner.dispatch(engagement.id, run.id, "research")
+
+    assert second.record_status == RecordStatus.CURRENT
+    assert planner.state_machine.state == PlannerState.ACCEPT

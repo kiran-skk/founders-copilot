@@ -42,7 +42,18 @@ class Planner:
     async def dispatch(
         self, engagement_id: UUID, run_id: UUID, agent_name: str
     ) -> StrategyGraphRecord:
-        if self.state_machine.state == PlannerState.ACCEPT:
+        # A fresh Planner starts in DISPATCH already (nothing to reset). Any
+        # subsequent dispatch() call begins from wherever the *previous* one
+        # left the state machine — ACCEPT if its candidate was promoted,
+        # RETRY if it wasn't (`AgentStatus` other than SUCCESS, left
+        # unpromoted below) — both legal starting points for the next
+        # DISPATCH per the state machine's own transition table. Only
+        # resetting from ACCEPT here was a bug: it left the machine in RETRY
+        # across dispatch() calls, and the very next transition(VALIDATE)
+        # below would raise (RETRY -> VALIDATE is not a legal transition) —
+        # found live when an agent's real output legitimately wasn't SUCCESS
+        # two dispatches in a row during a founder-level end-to-end test.
+        if self.state_machine.state in (PlannerState.ACCEPT, PlannerState.RETRY):
             self.state_machine.transition(PlannerState.DISPATCH)
 
         definition = self._registry.get(agent_name)
