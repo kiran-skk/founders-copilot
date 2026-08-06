@@ -39,6 +39,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-needs-input-foreground: var(--needs-input-foreground);
+  --color-needs-input: var(--needs-input);
+  --color-selection: var(--selection);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -46,6 +53,13 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Deliberately subtle (DESIGN_LANGUAGE.md §1, §7 — elevation signals
+     interactivity, not decoration), and redeclared under .dark below with
+     reduced/absent values, since shadows read poorly on dark surfaces. */
+  --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.04);
+  --shadow-md: 0 2px 8px -2px oklch(0 0 0 / 0.08), 0 1px 2px -1px oklch(0 0 0 / 0.04);
+  --shadow-lg: 0 8px 24px -4px oklch(0 0 0 / 0.10), 0 2px 6px -2px oklch(0 0 0 / 0.05);
+  --shadow-overlay: 0 16px 48px -8px oklch(0 0 0 / 0.18);
 }
 
 :root {
@@ -67,6 +81,17 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --success: oklch(0.6 0.14 155);
+  --success-foreground: oklch(0.98 0 0);
+  --warning: oklch(0.77 0.15 80);
+  --warning-foreground: oklch(0.2 0.05 80);
+  /* Deliberately distinct from both --warning and --destructive
+     (DESIGN_LANGUAGE.md §4) — "the system needs a decision" (low
+     confidence, AWAITING_FOUNDER_INPUT) is not the same signal as
+     "something is stale" or "something failed." */
+  --needs-input: oklch(0.62 0.1 210);
+  --needs-input-foreground: oklch(0.98 0 0);
+  --selection: oklch(0.42 0.16 264 / 0.12);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -102,6 +127,13 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+  --success: oklch(0.72 0.15 155);
+  --success-foreground: oklch(0.15 0 0);
+  --warning: oklch(0.8 0.14 80);
+  --warning-foreground: oklch(0.15 0 0);
+  --needs-input: oklch(0.74 0.1 210);
+  --needs-input-foreground: oklch(0.15 0 0);
+  --selection: oklch(0.72 0.14 264 / 0.16);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -115,6 +147,12 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  /* Reduced/darker rather than lighter — shadows on a dark background need
+     more opacity to read at all, per DESIGN_SYSTEM.md's shadow tokens. */
+  --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.3);
+  --shadow-md: 0 2px 8px -2px oklch(0 0 0 / 0.35), 0 1px 2px -1px oklch(0 0 0 / 0.2);
+  --shadow-lg: 0 8px 24px -4px oklch(0 0 0 / 0.4), 0 2px 6px -2px oklch(0 0 0 / 0.25);
+  --shadow-overlay: 0 16px 48px -8px oklch(0 0 0 / 0.5);
 }
 
 @layer base {
