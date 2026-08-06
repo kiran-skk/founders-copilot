@@ -16,6 +16,7 @@ class Settings:
     db_path: Path
     log_level: str
     app_env: str
+    allowed_origins: tuple[str, ...]
 
 
 def load_settings() -> Settings:
@@ -24,6 +25,11 @@ def load_settings() -> Settings:
         db_path=Path(os.environ.get("FOUNDERS_COPILOT_DB_PATH", "founders_copilot.db")),
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
         app_env=os.environ.get("APP_ENV", "development"),
+        allowed_origins=tuple(
+            origin.strip()
+            for origin in os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+            if origin.strip()
+        ),
     )
 
 

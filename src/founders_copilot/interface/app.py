@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
+from founders_copilot.config import settings
 from founders_copilot.core.runner import ProviderExecutionError
 from founders_copilot.interface.dependencies import get_service
 from founders_copilot.interface.schemas import (
@@ -33,7 +34,7 @@ app = FastAPI(title="Founder's Copilot API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=list(settings.allowed_origins),
     allow_methods=["*"],
     allow_headers=["*"],
 )

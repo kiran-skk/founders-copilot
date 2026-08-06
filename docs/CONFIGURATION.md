@@ -10,6 +10,7 @@ Every environment variable the application reads, in one place — matching `src
 | `FOUNDERS_COPILOT_DB_PATH` | `founders_copilot.db` (relative to the working directory) | No | The SQLite file backing the Strategy Graph (ADR-007). Docker Compose points this at a mounted volume so data survives container restarts. |
 | `LOG_LEVEL` | `INFO` | No | Standard Python logging level name. |
 | `APP_ENV` | `development` | No | Free-form; not branched on anywhere yet beyond being available for observability/log output. |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | No | Comma-separated list of browser origins allowed via CORS (`interface/app.py`). Set to the deployed frontend's origin(s) in production — e.g. `https://your-app.vercel.app`. |
 
 Copy `.env.example` to `.env` to set these locally; `uv run uvicorn ...` and Docker Compose both pick up a `.env` file in the working directory.
 
