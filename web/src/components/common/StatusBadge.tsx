@@ -20,6 +20,7 @@ const STATUS_TONE: Record<string, Tone> = {
   success: "success",
   current: "success",
   completed: "success",
+  complete: "success", // PlannerState.COMPLETE — distinct string from EngagementStatus.COMPLETED, same tone
   accept: "success",
   full: "success",
 
