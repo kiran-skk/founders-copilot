@@ -10,6 +10,7 @@ from fastapi.responses import PlainTextResponse
 
 from founders_copilot.config import settings
 from founders_copilot.core.runner import ProviderExecutionError
+from founders_copilot.core.validation import ResponseValidationError
 from founders_copilot.interface.dependencies import get_service
 from founders_copilot.interface.schemas import (
     CreateEngagementRequest,
@@ -122,6 +123,18 @@ async def run_engagement(
         # The provider itself failed on every retry attempt (Milestone 12.5) —
         # distinct from it being unconfigured (503 above): the upstream
         # service was reachable-in-principle but didn't respond successfully.
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ResponseValidationError as exc:
+        # The provider responded, but its content didn't conform to the
+        # agent's schema even after the parameters-envelope normalization in
+        # validate_response() — deliberately never retried (see
+        # core/runner.py's _generate_with_retry), so this always reaches here
+        # rather than resolving on its own. Same 502 semantics as
+        # ProviderExecutionError: upstream responded, just not usably.
+        logger.warning(
+            "run_engagement: response validation failed",
+            extra={"agent_output_model": exc.response_model.__name__, "error": exc.errors},
+        )
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     red_team_recommendation = outcome.red_team_record.payload.recommendation

@@ -1,3 +1,5 @@
+import json
+
 from pydantic import BaseModel, ValidationError
 
 
@@ -21,4 +23,31 @@ def validate_response[T: BaseModel](raw_output: str, response_model: type[T]) ->
     try:
         return response_model.model_validate_json(raw_output)
     except ValidationError as exc:
+        unwrapped = _unwrap_parameters_envelope(raw_output)
+        if unwrapped is not None:
+            try:
+                return response_model.model_validate_json(unwrapped)
+            except ValidationError:
+                pass
         raise ResponseValidationError(response_model, raw_output, str(exc)) from exc
+
+
+def _unwrap_parameters_envelope(raw_output: str) -> str | None:
+    """Claude occasionally wraps tool-call arguments in a generic
+    `{"parameters": {...}}` envelope instead of emitting the expected fields at
+    the top level — observed live for a schema with nested object fields
+    (`CompetitiveIntelOutput`), not specific to any one agent, so handled here
+    rather than per-agent. Only unwraps the unambiguous single-key case;
+    anything else is left for the normal validation error to report.
+    """
+    try:
+        parsed = json.loads(raw_output)
+    except json.JSONDecodeError:
+        return None
+    if (
+        isinstance(parsed, dict)
+        and set(parsed) == {"parameters"}
+        and isinstance(parsed["parameters"], dict)
+    ):
+        return json.dumps(parsed["parameters"])
+    return None
