@@ -17,23 +17,32 @@ from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphReco
 logger = logging.getLogger(__name__)
 
 _MAX_PROVIDER_ATTEMPTS: Final[int] = 3
+_MAX_VALIDATION_ATTEMPTS: Final[int] = 3  # initial attempt + 2 retries
 _BACKOFF_BASE_SECONDS: Final[float] = 1.0
+
+_STRICT_SCHEMA_REMINDER: Final[str] = (
+    "\n\nYour previous response could not be parsed as the required schema. "
+    "Return ONLY valid JSON matching the response schema. "
+    "Do not wrap the response. "
+    "Do not stringify nested JSON. "
+    "Do not emit parameter lists."
+)
 
 
 class ProviderExecutionError(Exception):
     """The LLM provider itself failed on every attempt (network error,
     timeout, rate limit, ...) — Milestone 12.5, the one Agent Runner failure
     mode that had no retry path (`docs/roadmap.md` 12.5). Distinct from
-    `ResponseValidationError` (the call succeeded; the content didn't
-    conform to the schema — retrying the identical prompt is unlikely to
-    fix that, so it is never retried here) and distinct from Red Team's
+    `ResponseValidationError` (the call succeeded; the content just didn't
+    conform to the schema — retried separately, with its own bound, by
+    `_generate_with_retry` below) and distinct from Red Team's
     reasoning-contradiction retry loop (`Planner.resolve_red_team`,
     ADR-024/025), which reruns a specialist agent for a completely
     different reason.
     """
 
 
-async def _generate_with_retry[M: BaseModel](
+async def _call_provider_with_retry[M: BaseModel](
     llm_provider: LLMProvider,
     *,
     system_prompt: str,
@@ -41,6 +50,11 @@ async def _generate_with_retry[M: BaseModel](
     response_model: type[M],
     agent_name: str,
 ) -> M:
+    """Retries a raw provider failure (network error, timeout, rate limit,
+    ...) — the call never reached a usable response. Kept as a separate,
+    independently-bounded loop from `_generate_with_retry`'s malformed-output
+    retries below, with its own `reason` in the log line, so the two failure
+    classes can be measured separately (Milestone 12.5 follow-up)."""
     last_error: Exception | None = None
     for attempt in range(1, _MAX_PROVIDER_ATTEMPTS + 1):
         try:
@@ -60,6 +74,7 @@ async def _generate_with_retry[M: BaseModel](
                     "agent": agent_name,
                     "attempt": attempt,
                     "max_attempts": _MAX_PROVIDER_ATTEMPTS,
+                    "reason": "provider_error",
                     "error": str(exc),
                 },
             )
@@ -69,6 +84,66 @@ async def _generate_with_retry[M: BaseModel](
     raise ProviderExecutionError(
         f"{agent_name}: LLM provider failed after {_MAX_PROVIDER_ATTEMPTS} attempts: {last_error}"
     ) from last_error
+
+
+async def _generate_with_retry[M: BaseModel](
+    llm_provider: LLMProvider,
+    *,
+    system_prompt: str,
+    user_message: str,
+    response_model: type[M],
+    agent_name: str,
+) -> M:
+    """Retries a *malformed* response — the provider call succeeded, but its
+    content didn't conform to `response_model` even after
+    `validate_response()`'s envelope normalization. Only retried when
+    `ResponseValidationError.is_structural` (a parsing/shape failure —
+    envelope-wrapping, stringified JSON, a corrupted parameter list, all
+    observed live from the same provider across different agents and
+    different runs, i.e. transient rather than deterministic per schema).
+    A non-structural failure (well-formed content that's simply wrong) is
+    not retried here — retrying an identical prompt won't change the
+    model's actual answer, and that class of problem is the Planner/Red
+    Team's job downstream, not this layer's.
+
+    Each retry strengthens the prompt with an explicit schema-compliance
+    reminder (empirically, that alone often resolves this) — bounded
+    separately from `_call_provider_with_retry`'s network-failure retries
+    above, each attempt here re-running that full inner loop.
+    """
+    current_user_message = user_message
+    last_error: ResponseValidationError | None = None
+
+    for attempt in range(1, _MAX_VALIDATION_ATTEMPTS + 1):
+        try:
+            return await _call_provider_with_retry(
+                llm_provider,
+                system_prompt=system_prompt,
+                user_message=current_user_message,
+                response_model=response_model,
+                agent_name=agent_name,
+            )
+        except ResponseValidationError as exc:
+            if not exc.is_structural:
+                raise
+            last_error = exc
+            remaining = _MAX_VALIDATION_ATTEMPTS - attempt
+            logger.warning(
+                "malformed structured output"
+                + (", retrying" if remaining else ", exhausted retries"),
+                extra={
+                    "agent": agent_name,
+                    "attempt": attempt,
+                    "max_attempts": _MAX_VALIDATION_ATTEMPTS,
+                    "reason": "malformed_tool_output",
+                    "error": str(exc),
+                },
+            )
+            current_user_message = user_message + _STRICT_SCHEMA_REMINDER
+
+    if last_error is None:
+        raise AssertionError("unreachable: loop above always returns or raises")
+    raise last_error
 
 
 async def run_agent[T: AgentOutput, R: AgentOutput](
@@ -102,11 +177,12 @@ async def run_agent[T: AgentOutput, R: AgentOutput](
     source_versions = {name: record.version for name, record in source_records.items()}
 
     # Execute + Validate JSON: the provider requests schema-conformant output and
-    # hands it to the Response Validator (ADR-018) before returning here — a
-    # non-conforming response raises ResponseValidationError before this line
-    # returns, without being retried (see _generate_with_retry). A raw provider
-    # failure (network, timeout, rate limit) is retried with backoff up to
-    # _MAX_PROVIDER_ATTEMPTS before raising ProviderExecutionError (Milestone 12.5).
+    # hands it to the Response Validator (ADR-018) before returning here. A raw
+    # provider failure (network, timeout, rate limit) is retried with backoff up
+    # to _MAX_PROVIDER_ATTEMPTS; a malformed-but-received response is retried
+    # separately, with a strengthened prompt, up to _MAX_VALIDATION_ATTEMPTS —
+    # only ProviderExecutionError or a non-structural ResponseValidationError
+    # ever reaches past this line unhandled (Milestone 12.5).
     start = time.perf_counter()
     raw_output = await _generate_with_retry(
         llm_provider,

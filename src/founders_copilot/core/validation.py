@@ -12,6 +12,27 @@ class ResponseValidationError(Exception):
         self.errors = errors
         super().__init__(f"{response_model.__name__} validation failed: {errors}")
 
+    @property
+    def is_structural(self) -> bool:
+        """Whether this looks like a formatting/parsing failure (envelope
+        wrapping, stringified JSON, a corrupted parameter list, ...) worth a
+        bounded retry (`core/runner.py`'s `_generate_with_retry`), as opposed
+        to the model producing well-formed-but-wrong content (an invalid enum
+        value, contradictory facts) that retrying an identical prompt won't
+        fix — that class of problem belongs to the Planner/Red Team layer
+        downstream, not here.
+
+        Every failure reaching this layer today *is* structural —
+        `validate_response()` only ever checks raw LLM output against a
+        schema, before any semantic review happens — so this is
+        unconditionally `True` for now. Kept as an explicit classification
+        point rather than folded into an unconditional retry, so a future
+        refinement (e.g. distinguishing "field missing entirely" from "field
+        present with a bad value") has somewhere to live without redesigning
+        the retry call sites.
+        """
+        return True
+
 
 def validate_response[T: BaseModel](raw_output: str, response_model: type[T]) -> T:
     """Parse and validate raw LLM output against its expected Pydantic model.
