@@ -126,7 +126,7 @@ async def run_engagement(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ResponseValidationError as exc:
         # The provider responded, but its content didn't conform to the
-        # agent's schema even after the parameters-envelope normalization in
+        # agent's schema even after the single-key-envelope normalization in
         # validate_response() — deliberately never retried (see
         # core/runner.py's _generate_with_retry), so this always reaches here
         # rather than resolving on its own. Same 502 semantics as

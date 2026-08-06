@@ -23,7 +23,7 @@ def validate_response[T: BaseModel](raw_output: str, response_model: type[T]) ->
     try:
         return response_model.model_validate_json(raw_output)
     except ValidationError as exc:
-        unwrapped = _unwrap_parameters_envelope(raw_output)
+        unwrapped = _unwrap_single_key_envelope(raw_output)
         if unwrapped is not None:
             try:
                 return response_model.model_validate_json(unwrapped)
@@ -32,22 +32,27 @@ def validate_response[T: BaseModel](raw_output: str, response_model: type[T]) ->
         raise ResponseValidationError(response_model, raw_output, str(exc)) from exc
 
 
-def _unwrap_parameters_envelope(raw_output: str) -> str | None:
-    """Claude occasionally wraps tool-call arguments in a generic
-    `{"parameters": {...}}` envelope instead of emitting the expected fields at
-    the top level — observed live for a schema with nested object fields
-    (`CompetitiveIntelOutput`), not specific to any one agent, so handled here
-    rather than per-agent. Only unwraps the unambiguous single-key case;
-    anything else is left for the normal validation error to report.
+def _unwrap_single_key_envelope(raw_output: str) -> str | None:
+    """Claude occasionally wraps tool-call output in a single-key envelope
+    instead of emitting the expected fields at the top level — observed live
+    as both `{"parameters": {...nested object...}}` (`CompetitiveIntelOutput`)
+    and `{"pricing_output": "...json-encoded string..."}` (`PricingOutput`).
+    The key name varies (seemingly agent/schema-name-derived) and the value is
+    sometimes a nested object, sometimes a JSON string containing one — so
+    this unwraps the unambiguous single-key case regardless of the key's name
+    or which of those two shapes the value takes. Anything else (zero or
+    multiple top-level keys, or a value that's neither) is left for the
+    normal validation error to report.
     """
     try:
         parsed = json.loads(raw_output)
     except json.JSONDecodeError:
         return None
-    if (
-        isinstance(parsed, dict)
-        and set(parsed) == {"parameters"}
-        and isinstance(parsed["parameters"], dict)
-    ):
-        return json.dumps(parsed["parameters"])
+    if not (isinstance(parsed, dict) and len(parsed) == 1):
+        return None
+    (inner,) = parsed.values()
+    if isinstance(inner, dict):
+        return json.dumps(inner)
+    if isinstance(inner, str):
+        return inner
     return None
