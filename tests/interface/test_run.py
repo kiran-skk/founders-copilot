@@ -296,20 +296,76 @@ def test_run_dispatches_the_full_chain_and_resolves_red_team(
     assert response.status_code == 200
     body = response.json()
     assert body["dispatched_regions"] == [
-        "research",
-        "product",
-        "customer_discovery",
-        "competitive_intel",
-        "icp_scoring",
-        "pricing",
-        "messaging",
-        "gtm_strategy",
-        "founder_decision",
-        "investor",
+        {"region": "research", "status": "success"},
+        {"region": "product", "status": "success"},
+        {"region": "customer_discovery", "status": "success"},
+        {"region": "competitive_intel", "status": "success"},
+        {"region": "icp_scoring", "status": "success"},
+        {"region": "pricing", "status": "success"},
+        {"region": "messaging", "status": "success"},
+        {"region": "gtm_strategy", "status": "success"},
+        {"region": "founder_decision", "status": "success"},
+        {"region": "investor", "status": "success"},
     ]
     assert body["red_team_verdict"] == "Chain is internally consistent."
     assert body["proceed_to_report"] is True
     assert body["stale_regions"] == []
+
+
+def test_run_halted_by_a_critical_agent_reports_its_own_status_not_success(
+    client: TestClient, repo: SqliteStrategyGraphRepository
+) -> None:
+    """Regression test for the dispatched_regions bug found during the UI
+    audit: the frontend was rendering every entry as "success" regardless of
+    outcome, because the DTO carried only region names. A halted run's last
+    dispatched region is the one that *didn't* succeed — this asserts the
+    API actually reports that correctly, so the frontend has something true
+    to render."""
+    engagement = repo.create_engagement("Stripe")
+    run = repo.create_run(engagement.id, "initial")
+    output = AgentOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=100,
+        confidence_reason="Provided directly by the founder",
+        facts={"raw_input": "A payments API for marketplaces."},
+    )
+    provenance = Provenance(created_by_agent="founder", agent_manifest_version="n/a", run_id=run.id)
+    record = repo.create_candidate(engagement.id, "founder_input", output, provenance)
+    repo.promote_record(record.record_id)
+
+    provider = _FakeLLMProvider()
+    provider.queue(
+        ResearchOutput(
+            status=AgentStatus.SUCCESS,
+            confidence=85,
+            confidence_reason="x",
+            facts=ResearchFacts(market_summary="Marketplace payments is a distinct niche."),
+        )
+    )
+    provider.queue(
+        ProductOutput(
+            status=AgentStatus.LOW_CONFIDENCE,
+            confidence=20,
+            confidence_reason="Not enough signal to size the opportunity confidently.",
+            facts=ProductFacts(product_summary="Unclear.", category="fintech infra"),
+            recommendation=ProductRecommendation(value_proposition="Unclear."),
+        )
+    )
+    app.dependency_overrides[get_service] = lambda: ApplicationService(
+        repo, build_default_registry(), lambda: provider
+    )
+
+    response = client.post(f"/engagements/{engagement.id}/run")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "awaiting_founder_input"
+    assert body["dispatched_regions"] == [
+        {"region": "research", "status": "success"},
+        {"region": "product", "status": "retry"},
+    ]
+    assert body["red_team_verdict"] is None
+    assert body["proceed_to_report"] is None
 
 
 def test_run_for_unknown_engagement_is_404(client: TestClient) -> None:

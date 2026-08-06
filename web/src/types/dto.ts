@@ -17,6 +17,8 @@ export type EngagementStatus =
   | "completed"
   | "aborted";
 
+export type DispatchStatus = "success" | "retry" | "failed" | "blocked";
+
 export type EventType =
   | "agent_started"
   | "agent_completed"
@@ -77,10 +79,15 @@ export interface EngagementSummaryDTO {
   created_at: string;
 }
 
+export interface RegionDispatchStatusDTO {
+  region: string;
+  status: DispatchStatus;
+}
+
 export interface RunResultDTO {
   engagement_id: string;
   status: EngagementStatus;
-  dispatched_regions: string[];
+  dispatched_regions: RegionDispatchStatusDTO[];
   red_team_verdict: string | null;
   proceed_to_report: boolean | null;
   stale_regions: string[];

@@ -53,7 +53,10 @@ test.describe("Planner", () => {
         body: JSON.stringify({
           engagement_id: VALID_ID,
           status: "in_progress",
-          dispatched_regions: ["research", "product"],
+          dispatched_regions: [
+            { region: "research", status: "success" },
+            { region: "product", status: "success" },
+          ],
           red_team_verdict: "Chain is internally consistent.",
           proceed_to_report: true,
           stale_regions: [],

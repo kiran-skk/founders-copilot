@@ -23,6 +23,7 @@ _DTO_PAIRS: list[tuple[type, str]] = [
     (schemas.CreateEngagementRequest, "CreateEngagementRequest"),
     (schemas.EngagementSummaryDTO, "EngagementSummaryDTO"),
     (schemas.RunResultDTO, "RunResultDTO"),
+    (schemas.RegionDispatchStatusDTO, "RegionDispatchStatusDTO"),
     (schemas.PlannerStatusDTO, "PlannerStatusDTO"),
     (schemas.RegionDetailDTO, "RegionDetailDTO"),
     (schemas.RegionSnapshot, "RegionSnapshot"),

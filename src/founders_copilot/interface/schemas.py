@@ -4,7 +4,13 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from founders_copilot.shared.enums import EngagementStatus, EventType, PlannerState, RecordStatus
+from founders_copilot.shared.enums import (
+    DispatchStatus,
+    EngagementStatus,
+    EventType,
+    PlannerState,
+    RecordStatus,
+)
 
 
 class RegionSnapshot(BaseModel):
@@ -63,10 +69,15 @@ class EngagementSummaryDTO(BaseModel):
     created_at: datetime
 
 
+class RegionDispatchStatusDTO(BaseModel):
+    region: str
+    status: DispatchStatus
+
+
 class RunResultDTO(BaseModel):
     engagement_id: UUID
     status: EngagementStatus
-    dispatched_regions: list[str]
+    dispatched_regions: list[RegionDispatchStatusDTO]
     red_team_verdict: str | None
     proceed_to_report: bool | None
     stale_regions: list[str]

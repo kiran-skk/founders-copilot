@@ -33,6 +33,7 @@ const STATUS_TONE: Record<string, Tone> = {
   none: "danger",
   aborted: "danger",
   invalidated: "danger",
+  blocked: "danger",
 
   candidate: "neutral",
   superseded: "neutral",

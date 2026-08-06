@@ -102,8 +102,10 @@ export function PlannerView() {
             <div className="flex items-start gap-2">
               <span className="w-32 shrink-0 text-muted-foreground">Dispatched</span>
               <div className="flex flex-wrap gap-1">
-                {runMutation.data.dispatched_regions.map((region) => (
-                  <StatusBadge key={region} status="success" label={region} />
+                {/* Each region's actual outcome, not an assumed "success" —
+                    a halted run's last entry is the one that didn't succeed. */}
+                {runMutation.data.dispatched_regions.map(({ region, status }) => (
+                  <StatusBadge key={region} status={status} label={region} />
                 ))}
               </div>
             </div>

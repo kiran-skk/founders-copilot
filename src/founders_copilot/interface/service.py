@@ -12,7 +12,7 @@ from founders_copilot.reporting.pdf_renderer import render_pdf
 from founders_copilot.reporting.projection import build_projection
 from founders_copilot.shared.agent_output import AgentOutput
 from founders_copilot.shared.engagement import Engagement, Run
-from founders_copilot.shared.enums import AgentStatus
+from founders_copilot.shared.enums import AgentStatus, DispatchStatus
 from founders_copilot.shared.events import Event
 from founders_copilot.shared.llm_provider import LLMProvider
 from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
@@ -25,9 +25,23 @@ class LLMProviderUnavailableError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class DispatchedRegion:
+    """One region's outcome from a run — `dispatched_regions` used to be a
+    flat list of names, which the frontend then rendered as uniformly
+    "success" regardless of what actually happened (a real bug, not a
+    display choice: a halted run's last entry is the one that *didn't*
+    succeed). Carrying `status` alongside `region` lets the caller show the
+    true per-region outcome instead of assuming success from presence in
+    the list."""
+
+    region: str
+    status: DispatchStatus
+
+
+@dataclass(frozen=True)
 class RunOutcome:
     engagement: Engagement
-    dispatched_regions: list[str]
+    dispatched_regions: list[DispatchedRegion]
     # None when run_sequence halted early (a critical agent's candidate
     # wasn't promoted) — Red Team never reviews an incomplete graph; see
     # run_engagement().
@@ -104,7 +118,15 @@ class ApplicationService:
 
         agent_names = [name for name in self._registry.agent_names() if name != "red_team"]
         dispatch_results = await planner.run_sequence(engagement_id, run.id, agent_names)
-        dispatched_regions = agent_names[: len(dispatch_results)]
+        dispatched_regions = [
+            # Not strict=True: dispatch_results is a *prefix* of agent_names
+            # by construction (run_sequence halts early on a critical
+            # failure), so it's shorter exactly when a run was halted —
+            # zip() truncating to the shorter iterable is the correct
+            # pairing here, not an error case.
+            DispatchedRegion(region=name, status=result.status)
+            for name, result in zip(agent_names, dispatch_results, strict=False)
+        ]
 
         red_team_record: StrategyGraphRecord | None = None
         if len(dispatch_results) == len(agent_names):

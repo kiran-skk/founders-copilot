@@ -20,6 +20,7 @@ from founders_copilot.interface.schemas import (
     PlannerStatusDTO,
     RegionDebugInfo,
     RegionDetailDTO,
+    RegionDispatchStatusDTO,
     RegionHistoryEntry,
     RegionSnapshot,
     RunResultDTO,
@@ -148,7 +149,10 @@ async def run_engagement(
     return RunResultDTO(
         engagement_id=outcome.engagement.id,
         status=outcome.engagement.status,
-        dispatched_regions=outcome.dispatched_regions,
+        dispatched_regions=[
+            RegionDispatchStatusDTO(region=r.region, status=r.status)
+            for r in outcome.dispatched_regions
+        ],
         red_team_verdict=(
             red_team_recommendation.get("overall_verdict") if red_team_recommendation else None
         ),
