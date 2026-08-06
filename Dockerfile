@@ -16,9 +16,11 @@ RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:${PATH}"
 
-# Matches FOUNDERS_COPILOT_DB_PATH's default consumer (config.py) — mount a
-# volume at this path for persistence across container restarts.
-VOLUME ["/app/data"]
+# Matches FOUNDERS_COPILOT_DB_PATH's default consumer (config.py). No `VOLUME`
+# instruction here — Railway's builder rejects it ("use Railway Volumes"
+# instead), and docker-compose mounts a named volume at this same path without
+# needing the image to declare it, so a bind/volume mount at /app/data works
+# identically on both platforms either way.
 ENV FOUNDERS_COPILOT_DB_PATH=/app/data/founders_copilot.db
 
 EXPOSE 8000
