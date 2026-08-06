@@ -1,10 +1,13 @@
 "use client";
 
+import { Download } from "lucide-react";
+
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
+import { ReportContent } from "@/components/common/ReportContent";
 import { useReport } from "@/features/dashboard/useReport";
 import { getReportDownloadUrl } from "@/lib/api";
 import type { EngagementStatus } from "@/types/dto";
@@ -47,15 +50,20 @@ export function ReportSection({
           <ErrorState message="Could not load the report." onRetry={() => query.refetch()} />
         ) : (
           <div className="flex flex-col gap-3">
-            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/30 p-3 text-xs whitespace-pre-wrap">
-              {query.data}
-            </pre>
+            <div className="max-h-96 overflow-auto rounded-md border p-3">
+              <ReportContent markdown={query.data} />
+            </div>
             <a
               href={getReportDownloadUrl(engagementId, "pdf")}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "gap-1.5 self-start",
+              })}
             >
+              <Download className="h-3.5 w-3.5" />
               Download PDF
             </a>
           </div>

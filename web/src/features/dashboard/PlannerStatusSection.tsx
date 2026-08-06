@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DetailRow } from "@/components/common/DetailRow";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -33,12 +34,10 @@ export function PlannerStatusSection({ engagementId }: { engagementId: string })
         <CardTitle>Planner</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="w-32 shrink-0 text-muted-foreground">Planner state</span>
+        <DetailRow label="Planner state">
           <StatusBadge status={planner.planner_state} />
-        </div>
-        <div className="flex items-start gap-2 text-sm">
-          <span className="w-32 shrink-0 text-muted-foreground">Stale regions</span>
+        </DetailRow>
+        <DetailRow label="Stale regions" align="start">
           {planner.stale_regions.length === 0 ? (
             <span className="text-muted-foreground">None</span>
           ) : (
@@ -48,7 +47,7 @@ export function PlannerStatusSection({ engagementId }: { engagementId: string })
               ))}
             </div>
           )}
-        </div>
+        </DetailRow>
       </CardContent>
     </Card>
   );

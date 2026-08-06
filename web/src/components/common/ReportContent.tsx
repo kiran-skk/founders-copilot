@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
 
 /**
  * Real Markdown rendering, replacing the raw `<pre>{markdown}</pre>` that
@@ -8,6 +9,14 @@ import ReactMarkdown, { type Components } from "react-markdown";
  * monospace text). Element styling here follows DESIGN_SYSTEM.md's
  * typography scale exactly rather than a generic `prose` class, so report
  * headings match the rest of the app's H1/H2/H3 treatment.
+ *
+ * remark-breaks: markdown_renderer.py emits one labeled fact per line
+ * separated by single newlines (e.g. "**Decision:** ...\n**Expected
+ * Upside:** ..."), which is a soft line break under plain CommonMark —
+ * rendered as a space, collapsing every field in a section onto one run-on
+ * line. remark-breaks treats single newlines as real breaks instead,
+ * matching how this content actually reads (and how the old
+ * `white-space: pre-wrap` raw text happened to preserve it).
  *
  * Only `children` (and `href` for links) are pulled off each element's
  * props — react-markdown also passes a `node` (the underlying mdast node),
@@ -57,7 +66,9 @@ const components: Components = {
 export function ReportContent({ markdown }: { markdown: string }) {
   return (
     <div className="max-w-none">
-      <ReactMarkdown components={components}>{markdown}</ReactMarkdown>
+      <ReactMarkdown components={components} remarkPlugins={[remarkBreaks]}>
+        {markdown}
+      </ReactMarkdown>
     </div>
   );
 }

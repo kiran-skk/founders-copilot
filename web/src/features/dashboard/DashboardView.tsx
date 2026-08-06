@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DetailRow } from "@/components/common/DetailRow";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -51,18 +52,15 @@ export function DashboardView() {
           <CardTitle>{engagement.company_name}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="w-32 shrink-0 text-muted-foreground">Status</span>
+          <DetailRow label="Status">
             <StatusBadge status={engagement.status} />
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="w-32 shrink-0 text-muted-foreground">Planner state</span>
+          </DetailRow>
+          <DetailRow label="Planner state">
             <StatusBadge status={engagement.planner_state} />
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="w-32 shrink-0 text-muted-foreground">Created</span>
+          </DetailRow>
+          <DetailRow label="Created">
             <span>{new Date(engagement.created_at).toLocaleString()}</span>
-          </div>
+          </DetailRow>
           <Button
             variant="outline"
             size="sm"

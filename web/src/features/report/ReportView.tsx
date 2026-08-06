@@ -1,9 +1,13 @@
 "use client";
 
+import { Download } from "lucide-react";
+
 import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
+import { ReportContent } from "@/components/common/ReportContent";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
 import { useReport } from "@/features/report/useReport";
 import { useEngagementId } from "@/hooks/useEngagementId";
@@ -33,22 +37,25 @@ export function ReportView() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <a
         href={getReportDownloadUrl(engagementId, "pdf")}
         target="_blank"
         rel="noopener noreferrer"
-        className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}
+        className={buttonVariants({ variant: "outline", size: "sm", className: "self-start gap-1.5" })}
       >
+        <Download className="h-3.5 w-3.5" />
         Download PDF
       </a>
-      {/* Shown as-is, unrendered — a faithful passthrough of exactly what the
-          deterministic renderer produced (ADR-026), not re-interpreted by a
-          markdown-to-HTML step (docs/roadmap.md's Phase B.7 follow-up notes
-          this as a future typed-presentation improvement, deferred). */}
-      <pre className="overflow-auto rounded-md border bg-muted/30 p-4 text-xs whitespace-pre-wrap">
-        {query.data}
-      </pre>
+      <Card>
+        <CardContent>
+          {/* Real Markdown rendering (ReportContent) — the content itself is
+              still an unmodified passthrough of what the deterministic
+              backend renderer produced (ADR-026), only its presentation
+              changed. */}
+          <ReportContent markdown={query.data} />
+        </CardContent>
+      </Card>
     </div>
   );
 }

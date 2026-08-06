@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
+import { EventList } from "@/components/common/EventRow";
 import { LoadingState } from "@/components/common/LoadingState";
 import { useEvents } from "@/features/dashboard/useEvents";
 
@@ -38,27 +39,11 @@ export function RecentEventsSection({ engagementId }: { engagementId: string }) 
             description="Events appear here once the Planner starts dispatching agents."
           />
         ) : (
-          <ul className="flex flex-col gap-2">
-            {/* repository.get_events returns oldest-first; most recent first
-                reads better on a dashboard summary. */}
-            {[...events]
-              .reverse()
-              .slice(0, MAX_EVENTS_SHOWN)
-              .map((event, index) => (
-                <li
-                  key={`${event.timestamp}-${index}`}
-                  className="flex items-baseline justify-between gap-3 border-b pb-2 text-sm last:border-b-0 last:pb-0"
-                >
-                  <div>
-                    <span className="font-medium">{event.event_type.replaceAll("_", " ")}</span>
-                    <span className="ml-2 text-muted-foreground">{event.message}</span>
-                  </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {new Date(event.timestamp).toLocaleTimeString()}
-                  </span>
-                </li>
-              ))}
-          </ul>
+          // repository.get_events returns oldest-first; most recent first
+          // reads better on a dashboard summary. Same EventList used on the
+          // full Timeline page (PAGE_AUDIT.md: this used to be a second,
+          // independently-styled event list) — just a shorter slice.
+          <EventList events={[...events].reverse().slice(0, MAX_EVENTS_SHOWN)} />
         )}
       </CardContent>
     </Card>
