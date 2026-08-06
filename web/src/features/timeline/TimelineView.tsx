@@ -1,10 +1,9 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
+import { EventList } from "@/components/common/EventRow";
 import { LoadingState } from "@/components/common/LoadingState";
-import { StatusBadge } from "@/components/common/StatusBadge";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
 import { useEvents } from "@/features/timeline/useEvents";
 import { useEngagementId } from "@/hooks/useEngagementId";
@@ -48,25 +47,5 @@ export function TimelineView() {
     );
   }
 
-  return (
-    <ol className="flex flex-col gap-4 border-l pl-4">
-      {events.map((event, index) => (
-        <li key={`${event.timestamp}-${index}`} className="relative">
-          <span
-            className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full bg-border"
-            aria-hidden
-          />
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">{event.event_type.replaceAll("_", " ")}</span>
-            {event.agent && <Badge variant="outline">{event.agent}</Badge>}
-            {event.planner_state && <StatusBadge status={event.planner_state} />}
-            <span className="text-xs text-muted-foreground">
-              {new Date(event.timestamp).toLocaleString()}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-muted-foreground">{event.message}</p>
-        </li>
-      ))}
-    </ol>
-  );
+  return <EventList events={events} />;
 }

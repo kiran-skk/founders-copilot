@@ -1,14 +1,20 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+type Tone = "success" | "warning" | "danger" | "info" | "needs-input" | "neutral";
 
 /**
  * Every status string the backend can emit (`PlannerState`, `EngagementStatus`,
- * `RecordStatus`, Red Team's `IssueSeverity`, Investor's `AlignmentLevel`, ...)
- * maps to one of five tones. Anything unrecognized falls back to "neutral"
- * rather than throwing — a future backend enum value should degrade
- * gracefully here, not break the page (docs/web_architecture.md §5).
+ * `RecordStatus`, `DispatchStatus`, Red Team's `IssueSeverity`, Investor's
+ * `AlignmentLevel`, ...) maps to one of six tones. Anything unrecognized falls
+ * back to "neutral" rather than throwing — a future backend enum value should
+ * degrade gracefully here, not break the page (docs/web_architecture.md §5).
+ *
+ * "needs-input" is deliberately its own tone, not folded into "warning"
+ * (DESIGN_LANGUAGE.md §4): AWAITING_FOUNDER_INPUT means the system needs a
+ * decision, which is a different signal from "this is stale" or "this
+ * failed" — conflating them (as this mapping used to) misleads a founder
+ * reading the page fast.
  */
 const STATUS_TONE: Record<string, Tone> = {
   success: "success",
@@ -21,7 +27,9 @@ const STATUS_TONE: Record<string, Tone> = {
   warning: "warning",
   partial: "warning",
   retry: "warning",
-  awaiting_founder_input: "warning",
+  stale: "warning",
+
+  awaiting_founder_input: "needs-input",
 
   dispatch: "info",
   validate: "info",
@@ -40,12 +48,16 @@ const STATUS_TONE: Record<string, Tone> = {
   draft: "neutral",
 };
 
+// Same tint pattern the base Badge component already uses for its
+// "destructive" variant (bg-X/10 text-X) — extended here with the app's own
+// success/warning/needs-input tokens instead of hardcoded Tailwind colors,
+// so these badges pick up theme changes (e.g. --primary's accent hue)
+// automatically instead of needing their own maintenance.
 const TONE_CLASSES: Record<Tone, string> = {
-  success:
-    "border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400",
-  warning:
-    "border-amber-600/30 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400",
-  info: "border-blue-600/30 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400",
+  success: "border-success/30 bg-success/10 text-success",
+  warning: "border-warning/40 bg-warning/15 text-warning",
+  info: "border-primary/30 bg-primary/10 text-primary",
+  "needs-input": "border-needs-input/30 bg-needs-input/10 text-needs-input",
   danger: "",
   neutral: "",
 };
