@@ -138,13 +138,23 @@ async def run_engagement(
         )
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    red_team_recommendation = outcome.red_team_record.payload.recommendation
+    # None when the run halted early on a critical agent (Planner.run_sequence
+    # escalated to AWAITING_FOUNDER_INPUT rather than reviewing an incomplete
+    # graph) — outcome.engagement.status already reflects that; there's just
+    # no Red Team verdict to report alongside it.
+    red_team_recommendation = (
+        outcome.red_team_record.payload.recommendation if outcome.red_team_record else None
+    )
     return RunResultDTO(
         engagement_id=outcome.engagement.id,
         status=outcome.engagement.status,
         dispatched_regions=outcome.dispatched_regions,
-        red_team_verdict=red_team_recommendation.get("overall_verdict"),
-        proceed_to_report=red_team_recommendation.get("proceed_to_report"),
+        red_team_verdict=(
+            red_team_recommendation.get("overall_verdict") if red_team_recommendation else None
+        ),
+        proceed_to_report=(
+            red_team_recommendation.get("proceed_to_report") if red_team_recommendation else None
+        ),
         stale_regions=outcome.stale_regions,
     )
 

@@ -10,6 +10,25 @@ class AgentStatus(StrEnum):
     FAILED = "failed"
 
 
+class DispatchStatus(StrEnum):
+    """What a single `Planner.dispatch()` call actually accomplished — the
+    thing `run_sequence()` makes control-flow decisions from (Milestone 12.5
+    follow-up), instead of inspecting `RecordStatus`/repository state
+    directly. Distinct from `AgentStatus` (the agent's own self-reported
+    content-quality outcome, which SUCCESS/RETRY/FAILED are derived from)
+    and from `RecordStatus` (repository lifecycle state) — this is the
+    Planner's own execution-level classification of a dispatch.
+
+    BLOCKED has no `AgentStatus` counterpart: it means the LLM was never
+    even called, because a required upstream input was never promoted.
+    """
+
+    SUCCESS = "success"
+    RETRY = "retry"
+    FAILED = "failed"
+    BLOCKED = "blocked"
+
+
 class RecordStatus(StrEnum):
     """Lifecycle state of a Strategy Graph record. Only the Planner sets this (Phase 5)."""
 

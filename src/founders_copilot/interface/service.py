@@ -28,7 +28,10 @@ class LLMProviderUnavailableError(RuntimeError):
 class RunOutcome:
     engagement: Engagement
     dispatched_regions: list[str]
-    red_team_record: StrategyGraphRecord
+    # None when run_sequence halted early (a critical agent's candidate
+    # wasn't promoted) — Red Team never reviews an incomplete graph; see
+    # run_engagement().
+    red_team_record: StrategyGraphRecord | None
     stale_regions: list[str]
 
 
@@ -100,14 +103,24 @@ class ApplicationService:
         run = self._repository.create_run(engagement_id, "manual_run")
 
         agent_names = [name for name in self._registry.agent_names() if name != "red_team"]
-        await planner.run_sequence(engagement_id, run.id, agent_names)
-        red_team_record = await planner.resolve_red_team(engagement_id, run.id)
+        dispatch_results = await planner.run_sequence(engagement_id, run.id, agent_names)
+        dispatched_regions = agent_names[: len(dispatch_results)]
+
+        red_team_record: StrategyGraphRecord | None = None
+        if len(dispatch_results) == len(agent_names):
+            # Every critical agent produced a usable result — only then does
+            # Red Team review a complete graph. A halted sequence already
+            # escalated to AWAITING_FOUNDER_INPUT (Planner.run_sequence)
+            # rather than continuing into a broken dependency chain; running
+            # Red Team over an incomplete graph would mean reviewing
+            # reasoning the founder hasn't actually seen yet.
+            red_team_record = await planner.resolve_red_team(engagement_id, run.id)
 
         engagement = self._repository.get_engagement(engagement_id)
         stale_regions = find_stale_regions(self._repository, engagement_id)
         return RunOutcome(
             engagement=engagement,
-            dispatched_regions=agent_names,
+            dispatched_regions=dispatched_regions,
             red_team_record=red_team_record,
             stale_regions=stale_regions,
         )

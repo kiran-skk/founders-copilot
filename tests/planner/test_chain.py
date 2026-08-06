@@ -24,13 +24,21 @@ from founders_copilot.agents.research.schemas import ResearchFacts, ResearchOutp
 from founders_copilot.core.dependency_graph import find_stale_regions
 from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
-from founders_copilot.planner.planner import Planner
+from founders_copilot.planner.planner import DispatchResult, Planner
 from founders_copilot.planner.registry import build_default_registry
 from founders_copilot.shared.agent_output import AgentOutput
-from founders_copilot.shared.enums import AgentStatus, RecordStatus
-from founders_copilot.shared.strategy_graph import Provenance
+from founders_copilot.shared.enums import AgentStatus, DispatchStatus, RecordStatus
+from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def _unwrap_records(results: list[DispatchResult]) -> list[StrategyGraphRecord]:
+    records: list[StrategyGraphRecord] = []
+    for result in results:
+        assert result.record is not None
+        records.append(result.record)
+    return records
 
 
 class _FakeLLMProvider:
@@ -134,13 +142,15 @@ async def test_full_chain_through_competitive_intel() -> None:
         engagement.id, run.id, ["research", "product", "customer_discovery", "competitive_intel"]
     )
 
-    assert [r.region for r in results] == [
+    assert all(r.status == DispatchStatus.SUCCESS for r in results)
+    records = _unwrap_records(results)
+    assert [r.region for r in records] == [
         "research",
         "product",
         "customer_discovery",
         "competitive_intel",
     ]
-    assert all(r.record_status == RecordStatus.CURRENT for r in results)
+    assert all(r.record_status == RecordStatus.CURRENT for r in records)
 
     competitive_intel = repo.get_current(engagement.id, "competitive_intel")
     assert competitive_intel is not None

@@ -45,13 +45,22 @@ from founders_copilot.agents.research.schemas import ResearchFacts, ResearchOutp
 from founders_copilot.core.dependency_graph import find_stale_regions
 from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
-from founders_copilot.planner.planner import Planner
+from founders_copilot.planner.planner import DispatchResult, Planner
 from founders_copilot.planner.registry import build_default_registry
 from founders_copilot.shared.agent_output import AgentOutput
-from founders_copilot.shared.enums import AgentStatus, RecordStatus
-from founders_copilot.shared.strategy_graph import Provenance
+from founders_copilot.shared.enums import AgentStatus, DispatchStatus, RecordStatus
+from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def _unwrap_records(results: list[DispatchResult]) -> list[StrategyGraphRecord]:
+    records: list[StrategyGraphRecord] = []
+    for result in results:
+        assert result.record is not None
+        records.append(result.record)
+    return records
+
 
 _FULL_CHAIN = [
     "research",
@@ -242,8 +251,10 @@ async def test_full_eight_agent_chain_end_to_end() -> None:
     planner = Planner(repo, provider, build_default_registry())
     results = await planner.run_sequence(engagement.id, run.id, _FULL_CHAIN)
 
-    assert [r.region for r in results] == _FULL_CHAIN
-    assert all(r.record_status == RecordStatus.CURRENT for r in results)
+    assert all(r.status == DispatchStatus.SUCCESS for r in results)
+    records = _unwrap_records(results)
+    assert [r.region for r in records] == _FULL_CHAIN
+    assert all(r.record_status == RecordStatus.CURRENT for r in records)
 
     gtm_record = repo.get_current(engagement.id, "gtm_strategy")
     assert gtm_record is not None
@@ -294,8 +305,9 @@ async def test_cascade_from_icp_propagates_through_pricing_messaging_gtm() -> No
             ),
         )
     )
-    icp_v2_record = await planner.dispatch(engagement.id, run.id, "icp_scoring")
-    assert icp_v2_record.version == 2
+    icp_v2_result = await planner.dispatch(engagement.id, run.id, "icp_scoring")
+    assert icp_v2_result.record is not None
+    assert icp_v2_result.record.version == 2
 
     assert set(find_stale_regions(repo, engagement.id)) == {"pricing", "messaging", "gtm_strategy"}
 

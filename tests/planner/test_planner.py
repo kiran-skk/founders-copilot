@@ -9,7 +9,13 @@ from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphReposit
 from founders_copilot.planner.planner import Planner
 from founders_copilot.planner.registry import build_default_registry
 from founders_copilot.shared.agent_output import AgentOutput
-from founders_copilot.shared.enums import AgentStatus, EventType, PlannerState, RecordStatus
+from founders_copilot.shared.enums import (
+    AgentStatus,
+    DispatchStatus,
+    EventType,
+    PlannerState,
+    RecordStatus,
+)
 from founders_copilot.shared.strategy_graph import Provenance
 
 T = TypeVar("T", bound=BaseModel)
@@ -42,7 +48,7 @@ class _SequentialLLMProvider:
         response = self._responses[self._index]
         self._index += 1
         assert isinstance(response, response_model)
-        return response  # type: ignore[return-value]
+        return response
 
 
 def _seed_founder_input(
@@ -73,16 +79,18 @@ async def test_dispatch_research_agent_produces_current_record() -> None:
     )
     planner = Planner(repo, _FakeLLMProvider(canned), build_default_registry())
 
-    record = await planner.dispatch(engagement.id, run.id, "research")
+    result = await planner.dispatch(engagement.id, run.id, "research")
 
-    assert record.record_status == RecordStatus.CURRENT
-    assert record.region == "research"
-    assert record.provenance.source_versions == {"founder_input": 1}
+    assert result.status == DispatchStatus.SUCCESS
+    assert result.record is not None
+    assert result.record.record_status == RecordStatus.CURRENT
+    assert result.record.region == "research"
+    assert result.record.provenance.source_versions == {"founder_input": 1}
     assert planner.state_machine.state == PlannerState.ACCEPT
 
     current = repo.get_current(engagement.id, "research")
     assert current is not None
-    assert current.record_id == record.record_id
+    assert current.record_id == result.record.record_id
 
     events = repo.get_events(engagement.id)
     assert any(e.event_type == EventType.RECORD_PROMOTED for e in events)
@@ -102,9 +110,11 @@ async def test_dispatch_leaves_low_confidence_candidate_unpromoted() -> None:
     )
     planner = Planner(repo, _FakeLLMProvider(canned), build_default_registry())
 
-    record = await planner.dispatch(engagement.id, run.id, "research")
+    result = await planner.dispatch(engagement.id, run.id, "research")
 
-    assert record.record_status == RecordStatus.CANDIDATE
+    assert result.status == DispatchStatus.RETRY
+    assert result.record is not None
+    assert result.record.record_status == RecordStatus.CANDIDATE
     assert repo.get_current(engagement.id, "research") is None
     assert planner.state_machine.state == PlannerState.RETRY
 
@@ -145,10 +155,16 @@ async def test_dispatch_after_a_retry_state_does_not_crash_the_state_machine() -
     planner = Planner(repo, provider, build_default_registry())
 
     first = await planner.dispatch(engagement.id, run.id, "research")
-    assert first.record_status == RecordStatus.CANDIDATE
-    assert planner.state_machine.state == PlannerState.RETRY
+    state_after_first = planner.state_machine.state
+    assert first.status == DispatchStatus.RETRY
+    assert first.record is not None
+    assert first.record.record_status == RecordStatus.CANDIDATE
+    assert state_after_first == PlannerState.RETRY
 
     second = await planner.dispatch(engagement.id, run.id, "research")
+    state_after_second = planner.state_machine.state
 
-    assert second.record_status == RecordStatus.CURRENT
-    assert planner.state_machine.state == PlannerState.ACCEPT
+    assert second.status == DispatchStatus.SUCCESS
+    assert second.record is not None
+    assert second.record.record_status == RecordStatus.CURRENT
+    assert state_after_second == PlannerState.ACCEPT

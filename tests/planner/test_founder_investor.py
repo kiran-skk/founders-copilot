@@ -56,13 +56,22 @@ from founders_copilot.agents.research.schemas import ResearchFacts, ResearchOutp
 from founders_copilot.core.dependency_graph import find_stale_regions
 from founders_copilot.core.repository import StrategyGraphRepository
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
-from founders_copilot.planner.planner import Planner
+from founders_copilot.planner.planner import DispatchResult, Planner
 from founders_copilot.planner.registry import build_default_registry
 from founders_copilot.shared.agent_output import AgentOutput
-from founders_copilot.shared.enums import AgentStatus, RecordStatus
-from founders_copilot.shared.strategy_graph import Provenance
+from founders_copilot.shared.enums import AgentStatus, DispatchStatus, RecordStatus
+from founders_copilot.shared.strategy_graph import Provenance, StrategyGraphRecord
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def _unwrap_records(results: list[DispatchResult]) -> list[StrategyGraphRecord]:
+    records: list[StrategyGraphRecord] = []
+    for result in results:
+        assert result.record is not None
+        records.append(result.record)
+    return records
+
 
 _FULL_CHAIN = [
     "research",
@@ -298,8 +307,10 @@ async def test_founder_decision_and_investor_disagree_and_coexist() -> None:
     planner = Planner(repo, provider, build_default_registry())
     results = await planner.run_sequence(engagement.id, run.id, _FULL_CHAIN)
 
-    assert [r.region for r in results] == _FULL_CHAIN
-    assert all(r.record_status == RecordStatus.CURRENT for r in results)
+    assert all(r.status == DispatchStatus.SUCCESS for r in results)
+    records = _unwrap_records(results)
+    assert [r.region for r in records] == _FULL_CHAIN
+    assert all(r.record_status == RecordStatus.CURRENT for r in records)
 
     founder_decision = repo.get_current(engagement.id, "founder_decision")
     investor = repo.get_current(engagement.id, "investor")
