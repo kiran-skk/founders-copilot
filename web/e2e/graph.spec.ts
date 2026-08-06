@@ -51,8 +51,10 @@ test.describe("Strategy Graph", () => {
     const pricingCard = page.getByTestId("region-card-pricing");
     await expect(pricingCard).toBeVisible();
     await expect(pricingCard.getByText("stale")).toBeVisible();
-    await expect(page.getByText("Capability Graph")).toBeVisible();
-    await expect(page.getByText("reads: research")).toBeVisible();
+
+    const connectionsCard = page.locator("text=How regions connect").locator("..").locator("..");
+    await expect(connectionsCard.getByText("research", { exact: true }).first()).toBeVisible();
+    await expect(connectionsCard.getByText("No dependencies")).toBeVisible();
   });
 
   test("expanding a region card fetches and shows its detail", async ({ page }) => {
@@ -76,6 +78,11 @@ test.describe("Strategy Graph", () => {
           current: { version: 1, record_status: "current", confidence: 85 },
           facts: { market_summary: "A niche market." },
           recommendation: {},
+          confidence_reason: "Well-documented market.",
+          assumptions: [],
+          open_questions: [],
+          reasoning: [],
+          source_versions: {},
           history: [{ version: 1, record_status: "current", confidence: 85 }],
         }),
       });

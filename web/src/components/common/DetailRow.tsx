@@ -25,7 +25,10 @@ export function DetailRow({
       )}
     >
       <span className="w-32 shrink-0 text-muted-foreground">{label}</span>
-      {children}
+      {/* min-w-0 lets wide/wrapping content (e.g. ConfidenceIndicator)
+          actually shrink and wrap within the row instead of overflowing —
+          a flex item defaults to min-width: auto otherwise. */}
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

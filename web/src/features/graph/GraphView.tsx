@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -62,21 +63,32 @@ export function GraphView() {
             engagementId={engagementId}
             region={region}
             isStale={staleSet.has(region.region)}
+            reads={graph.capability_graph[region.region] ?? []}
           />
         ))}
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Capability Graph</CardTitle>
+          <CardTitle className="text-sm">How regions connect</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-1 text-sm">
+        <CardContent className="flex flex-col gap-3">
           {Object.entries(graph.capability_graph).map(([name, reads]) => (
-            <div key={name} className="flex gap-2">
-              <span className="font-medium">{name.replaceAll("_", " ")}</span>
-              <span className="text-muted-foreground">
-                reads: {reads.length === 0 ? "none" : reads.join(", ")}
+            <div key={name} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <span className="w-36 shrink-0 text-sm font-medium capitalize">
+                {name.replaceAll("_", " ")}
               </span>
+              {reads.length === 0 ? (
+                <span className="text-xs text-muted-foreground">No dependencies</span>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {reads.map((dependency) => (
+                    <Badge key={dependency} variant="outline" className="capitalize">
+                      {dependency.replaceAll("_", " ")}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </CardContent>
