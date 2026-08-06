@@ -4,11 +4,79 @@ const VALID_ID = "11111111-1111-1111-1111-111111111111";
 const UNKNOWN_ID = "00000000-0000-0000-0000-000000000000";
 
 test.describe("Dashboard", () => {
-  test("loads with the empty state and an ID form", async ({ page }) => {
+  test("loads with the create-engagement form as the primary path", async ({ page }) => {
     await page.goto("/dashboard");
 
-    await expect(page.getByText("No engagement selected")).toBeVisible();
+    await expect(page.getByText("Start a new engagement")).toBeVisible();
+    await expect(page.getByLabel("Company name")).toBeVisible();
+    await expect(page.getByLabel("Founder brief")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create Engagement" })).toBeVisible();
+
+    // The existing-ID path is present but demoted, not shown by default.
+    await expect(page.getByLabel("Engagement ID")).not.toBeVisible();
+    await page.getByRole("button", { name: "Already have an engagement ID?" }).click();
     await expect(page.getByLabel("Engagement ID")).toBeVisible();
+  });
+
+  test("creating an engagement redirects into its workspace", async ({ page }) => {
+    const NEW_ID = "99999999-9999-9999-9999-999999999999";
+
+    await page.route("**/engagements", async (route, request) => {
+      if (request.method() !== "POST") {
+        await route.continue();
+        return;
+      }
+      const body = request.postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: NEW_ID,
+          company_name: body.company_name,
+          status: "draft",
+          planner_state: "dispatch",
+          created_at: "2026-01-01T00:00:00Z",
+        }),
+      });
+    });
+    await page.route(`**/engagements/${NEW_ID}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: NEW_ID,
+          company_name: "Ledgerline",
+          status: "draft",
+          planner_state: "dispatch",
+          created_at: "2026-01-01T00:00:00Z",
+        }),
+      });
+    });
+    await page.route(`**/engagements/${NEW_ID}/planner`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          engagement_id: NEW_ID,
+          status: "draft",
+          planner_state: "dispatch",
+          stale_regions: [],
+        }),
+      });
+    });
+    await page.route(`**/engagements/${NEW_ID}/events`, async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+
+    await page.goto("/dashboard");
+    await page.getByLabel("Company name").fill("Ledgerline");
+    await page
+      .getByLabel("Founder brief")
+      .fill("A payments reconciliation tool for small accounting firms.");
+    await page.getByRole("button", { name: "Create Engagement" }).click();
+
+    await expect(page.getByText("Ledgerline")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`id=${NEW_ID}`));
   });
 
   test("a known engagement ID shows the success card and planner section", async ({ page }) => {
@@ -54,11 +122,12 @@ test.describe("Dashboard", () => {
     });
 
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Already have an engagement ID?" }).click();
     await page.getByLabel("Engagement ID").fill(VALID_ID);
     await page.getByRole("button", { name: "Load" }).click();
 
     await expect(page.getByText("Stripe")).toBeVisible();
-    await expect(page.getByText("No engagement selected")).not.toBeVisible();
+    await expect(page.getByText("Start a new engagement")).not.toBeVisible();
 
     await expect(page.getByRole("main").getByText("Planner", { exact: true })).toBeVisible();
     await expect(page.getByText("pricing")).toBeVisible();
@@ -102,6 +171,7 @@ test.describe("Dashboard", () => {
     });
 
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Already have an engagement ID?" }).click();
     await page.getByLabel("Engagement ID").fill(VALID_ID);
     await page.getByRole("button", { name: "Load" }).click();
 
@@ -149,6 +219,7 @@ test.describe("Dashboard", () => {
     );
 
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Already have an engagement ID?" }).click();
     await page.getByLabel("Engagement ID").fill(VALID_ID);
     await page.getByRole("button", { name: "Load" }).click();
 
@@ -175,6 +246,7 @@ test.describe("Dashboard", () => {
     });
 
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Already have an engagement ID?" }).click();
     await page.getByLabel("Engagement ID").fill(UNKNOWN_ID);
     await page.getByRole("button", { name: "Load" }).click();
 

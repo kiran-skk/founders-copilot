@@ -22,7 +22,7 @@ export function TimelineView() {
     return (
       <EmptyState
         title="No engagement selected"
-        description="Paste an existing engagement ID to view its timeline."
+        description="Paste an existing engagement ID to view its timeline, or create one from the Dashboard."
         action={<EngagementIdForm onSubmit={setEngagementId} />}
       />
     );

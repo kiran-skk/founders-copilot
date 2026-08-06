@@ -25,7 +25,7 @@ export function GraphView() {
     return (
       <EmptyState
         title="No engagement selected"
-        description="Paste an existing engagement ID to view its Strategy Graph."
+        description="Paste an existing engagement ID to view its Strategy Graph, or create one from the Dashboard."
         action={<EngagementIdForm onSubmit={setEngagementId} />}
       />
     );

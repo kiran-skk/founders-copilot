@@ -3,11 +3,10 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailRow } from "@/components/common/DetailRow";
-import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
+import { DashboardLandingState } from "@/features/dashboard/DashboardLandingState";
 import { PlannerStatusSection } from "@/features/dashboard/PlannerStatusSection";
 import { RecentEventsSection } from "@/features/dashboard/RecentEventsSection";
 import { ReportSection } from "@/features/dashboard/ReportSection";
@@ -26,13 +25,7 @@ export function DashboardView() {
   const query = useEngagement(engagementId);
 
   if (engagementId === null) {
-    return (
-      <EmptyState
-        title="No engagement selected"
-        description="Paste an existing engagement ID to view its status."
-        action={<EngagementIdForm onSubmit={setEngagementId} />}
-      />
-    );
+    return <DashboardLandingState onReady={setEngagementId} />;
   }
 
   if (query.isPending) {

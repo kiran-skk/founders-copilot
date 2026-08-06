@@ -21,7 +21,7 @@ export function ReportView() {
     return (
       <EmptyState
         title="No engagement selected"
-        description="Paste an existing engagement ID to view its report."
+        description="Paste an existing engagement ID to view its report, or create one from the Dashboard."
         action={<EngagementIdForm onSubmit={setEngagementId} />}
       />
     );
