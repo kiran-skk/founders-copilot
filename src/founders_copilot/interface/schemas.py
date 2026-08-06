@@ -90,15 +90,34 @@ class PlannerStatusDTO(BaseModel):
     stale_regions: list[str]
 
 
+class ReasoningStepDTO(BaseModel):
+    statement: str
+    evidence: list[str]
+    confidence: int
+
+
 class RegionDetailDTO(BaseModel):
     """The Strategy Graph page's per-region detail (`GET /regions/{region}`),
     distinct from `reporting/projection.py`'s `RegionProjection` — a sibling
     projection for a different consumer, not a shared one
-    (docs/report_generator.md §1)."""
+    (docs/report_generator.md §1).
+
+    confidence_reason/assumptions/open_questions/reasoning/source_versions
+    were on `AgentOutput` all along but never exposed here — added for the
+    Strategy Graph redesign's information hierarchy (facts, relationships,
+    recommendation, risks & open questions, confidence, supporting
+    evidence), which needs real fields to render instead of a raw JSON dump
+    of just facts/recommendation.
+    """
 
     region: str
     available: bool
     current: RegionSnapshot | None
     facts: dict[str, Any] | None
     recommendation: dict[str, Any] | None
+    confidence_reason: str | None
+    assumptions: list[str]
+    open_questions: list[str]
+    reasoning: list[ReasoningStepDTO]
+    source_versions: dict[str, int]
     history: list[RegionHistoryEntry]

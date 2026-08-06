@@ -26,6 +26,7 @@ _DTO_PAIRS: list[tuple[type, str]] = [
     (schemas.RegionDispatchStatusDTO, "RegionDispatchStatusDTO"),
     (schemas.PlannerStatusDTO, "PlannerStatusDTO"),
     (schemas.RegionDetailDTO, "RegionDetailDTO"),
+    (schemas.ReasoningStepDTO, "ReasoningStepDTO"),
     (schemas.RegionSnapshot, "RegionSnapshot"),
     (schemas.RegionHistoryEntry, "RegionHistoryEntry"),
     (schemas.RegionDebugInfo, "RegionDebugInfo"),

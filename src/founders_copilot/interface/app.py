@@ -18,6 +18,7 @@ from founders_copilot.interface.schemas import (
     EventSnapshot,
     GraphSnapshot,
     PlannerStatusDTO,
+    ReasoningStepDTO,
     RegionDebugInfo,
     RegionDetailDTO,
     RegionDispatchStatusDTO,
@@ -241,6 +242,20 @@ def get_region(
         ),
         facts=current.payload.facts if current is not None else None,
         recommendation=current.payload.recommendation if current is not None else None,
+        confidence_reason=current.payload.confidence_reason if current is not None else None,
+        assumptions=current.payload.assumptions if current is not None else [],
+        open_questions=current.payload.open_questions if current is not None else [],
+        reasoning=(
+            [
+                ReasoningStepDTO(
+                    statement=step.statement, evidence=step.evidence, confidence=step.confidence
+                )
+                for step in current.payload.reasoning
+            ]
+            if current is not None
+            else []
+        ),
+        source_versions=current.payload.source_versions if current is not None else {},
         history=[
             RegionHistoryEntry(
                 version=r.version, record_status=r.record_status, confidence=r.payload.confidence

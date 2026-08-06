@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from founders_copilot.interface.app import app
 from founders_copilot.interface.dependencies import get_repository
 from founders_copilot.memory.sqlite_repository import SqliteStrategyGraphRepository
-from founders_copilot.shared.agent_output import AgentOutput
+from founders_copilot.shared.agent_output import AgentOutput, ReasoningStep
 from founders_copilot.shared.enums import AgentStatus
 from founders_copilot.shared.strategy_graph import Provenance
 
@@ -35,7 +35,17 @@ def test_available_region_returns_current_facts_and_history(
     output = AgentOutput(
         status=AgentStatus.SUCCESS,
         confidence=85,
-        confidence_reason="x",
+        confidence_reason="Well-documented market with multiple corroborating sources.",
+        assumptions=["Market size estimates are current as of this year."],
+        open_questions=["How price-sensitive is the smallest segment?"],
+        reasoning=[
+            ReasoningStep(
+                statement="The market is large enough to support a focused entrant.",
+                evidence=["Industry report cites $2B TAM.", "Three comparable exits since 2023."],
+                confidence=80,
+            )
+        ],
+        source_versions={"founder_input": 1},
         facts={"market_summary": "A niche market."},
     )
     record = repo.create_candidate(engagement.id, "research", output, provenance)
@@ -49,6 +59,20 @@ def test_available_region_returns_current_facts_and_history(
     assert body["available"] is True
     assert body["current"] == {"version": 1, "record_status": "current", "confidence": 85}
     assert body["facts"] == {"market_summary": "A niche market."}
+    assert (
+        body["confidence_reason"]
+        == "Well-documented market with multiple corroborating sources."
+    )
+    assert body["assumptions"] == ["Market size estimates are current as of this year."]
+    assert body["open_questions"] == ["How price-sensitive is the smallest segment?"]
+    assert body["reasoning"] == [
+        {
+            "statement": "The market is large enough to support a focused entrant.",
+            "evidence": ["Industry report cites $2B TAM.", "Three comparable exits since 2023."],
+            "confidence": 80,
+        }
+    ]
+    assert body["source_versions"] == {"founder_input": 1}
     assert len(body["history"]) == 1
 
 
@@ -64,6 +88,11 @@ def test_missing_region_is_unavailable_not_404(
     assert body["available"] is False
     assert body["current"] is None
     assert body["facts"] is None
+    assert body["confidence_reason"] is None
+    assert body["assumptions"] == []
+    assert body["open_questions"] == []
+    assert body["reasoning"] == []
+    assert body["source_versions"] == {}
     assert body["history"] == []
 
 

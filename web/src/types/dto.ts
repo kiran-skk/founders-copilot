@@ -100,12 +100,23 @@ export interface PlannerStatusDTO {
   stale_regions: string[];
 }
 
+export interface ReasoningStepDTO {
+  statement: string;
+  evidence: string[];
+  confidence: number;
+}
+
 export interface RegionDetailDTO {
   region: string;
   available: boolean;
   current: RegionSnapshot | null;
   facts: Record<string, unknown> | null;
   recommendation: Record<string, unknown> | null;
+  confidence_reason: string | null;
+  assumptions: string[];
+  open_questions: string[];
+  reasoning: ReasoningStepDTO[];
+  source_versions: Record<string, number>;
   history: RegionHistoryEntry[];
 }
 
