@@ -5,8 +5,9 @@ Milestone 12.8. Written against what actually exists today — some sections des
 ## Deployment
 
 - [x] `docker compose up --build` starts both services (backend on `:8000`, frontend on `:3000`) — see `docker-compose.yml` and `docs/CONFIGURATION.md`. **Not verified end-to-end in this repository's development environment** (no Docker install available when this was written, per the Milestone 12.7 commit) — confirm locally before relying on it.
-- [ ] A real hosting target (Vercel/Railway/Fly/self-hosted VM) — deliberately deferred (`docs/roadmap.md` 12.2). Docker Compose is the only deployment story that exists today.
-- [x] CI (`.github/workflows/ci.yml`) runs backend tests, frontend build+lint, and Playwright on every push/PR — **not yet verified against a real GitHub Actions run**, since this repository has no remote configured. Push to GitHub and confirm the workflow actually passes before treating it as a real gate.
+- [x] Backend deployed to Railway (`railway.json`, root `Dockerfile`) at `https://founders-copilot-production.up.railway.app`, backed by a Railway Volume (`founders-copilot-volume`) mounted at `/app/data`. Verified live: `/health` returns 200, and a real `POST /engagements` + `GET /engagements/{id}` round-trip confirmed the SQLite write survives on the volume. `ANTHROPIC_API_KEY` still needs to be set on the service before `/run` will work — every other endpoint is live without it (by design, `LLMProviderUnavailableError` → 503).
+- [ ] Frontend (Vercel) — not yet deployed. Next step in the deployment order.
+- [x] CI (`.github/workflows/ci.yml`) runs backend tests, frontend build+lint, and Playwright on every push/PR — **not yet verified against a real GitHub Actions run** now that the repo has a GitHub remote (`github.com/kiran-skk/founders-copilot`); confirm the workflow actually passes before treating it as a real gate.
 
 ## Rollback
 
