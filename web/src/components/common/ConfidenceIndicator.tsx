@@ -1,3 +1,5 @@
+import { motion } from "framer-motion";
+
 import { cn } from "@/lib/utils";
 
 type ConfidenceBand = "high" | "moderate" | "low";
@@ -24,9 +26,12 @@ const BAND_HINT: Record<ConfidenceBand, string> = {
   low: "Requires founder input",
 };
 
+// moderate uses text-warning-foreground, not text-warning: --warning is a
+// light gold (oklch L≈0.77) that fails WCAG AA as text on a light
+// background — --warning-foreground is the token already built for this.
 const BAND_TEXT_CLASSES: Record<ConfidenceBand, string> = {
   high: "text-success",
-  moderate: "text-warning",
+  moderate: "text-warning-foreground",
   low: "text-needs-input",
 };
 
@@ -61,9 +66,14 @@ export function ConfidenceIndicator({
   const bar = (
     <div className="flex shrink-0 items-center gap-2">
       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div
+        {/* Progress animation (Phase 5d): fills from 0 on mount rather than
+            appearing already at its final width — the one place in the app
+            that's literally a progress indicator. */}
+        <motion.div
           className={cn("h-full rounded-full", BAND_FILL_CLASSES[band])}
-          style={{ width: `${confidence}%` }}
+          initial={{ width: 0 }}
+          animate={{ width: `${confidence}%` }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
         />
       </div>
       <span className={cn("text-sm font-medium tabular-nums", BAND_TEXT_CLASSES[band])}>

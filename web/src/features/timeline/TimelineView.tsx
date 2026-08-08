@@ -3,6 +3,7 @@
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { EventList } from "@/components/common/EventRow";
+import { FadeIn } from "@/components/common/FadeIn";
 import { LoadingState } from "@/components/common/LoadingState";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
 import { useEvents } from "@/features/timeline/useEvents";
@@ -47,5 +48,9 @@ export function TimelineView() {
     );
   }
 
-  return <EventList events={events} />;
+  return (
+    <FadeIn>
+      <EventList events={events} />
+    </FadeIn>
+  );
 }

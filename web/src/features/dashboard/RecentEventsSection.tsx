@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { EventList } from "@/components/common/EventRow";
+import { FadeIn } from "@/components/common/FadeIn";
 import { LoadingState } from "@/components/common/LoadingState";
 import { useEvents } from "@/features/dashboard/useEvents";
 
@@ -28,24 +29,26 @@ export function RecentEventsSection({ engagementId }: { engagementId: string }) 
 
   const events = query.data;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent Events</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {events.length === 0 ? (
-          <EmptyState
-            title="No events yet"
-            description="Events appear here once the Planner starts dispatching agents."
-          />
-        ) : (
-          // repository.get_events returns oldest-first; most recent first
-          // reads better on a dashboard summary. Same EventList used on the
-          // full Timeline page (PAGE_AUDIT.md: this used to be a second,
-          // independently-styled event list) — just a shorter slice.
-          <EventList events={[...events].reverse().slice(0, MAX_EVENTS_SHOWN)} />
-        )}
-      </CardContent>
-    </Card>
+    <FadeIn>
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Events</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {events.length === 0 ? (
+            <EmptyState
+              title="No events yet"
+              description="Events appear here once the Planner starts dispatching agents."
+            />
+          ) : (
+            // repository.get_events returns oldest-first; most recent first
+            // reads better on a dashboard summary. Same EventList used on the
+            // full Timeline page (PAGE_AUDIT.md: this used to be a second,
+            // independently-styled event list) — just a shorter slice.
+            <EventList events={[...events].reverse().slice(0, MAX_EVENTS_SHOWN)} />
+          )}
+        </CardContent>
+      </Card>
+    </FadeIn>
   );
 }

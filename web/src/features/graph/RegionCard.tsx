@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronRight } from "lucide-react";
+import { memo, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +22,13 @@ import type { RegionDebugInfo } from "@/types/dto";
  * Key Findings, Relationships, Recommendation, Risks & Open Questions,
  * Confidence, Supporting Evidence — every section backed by a real field on
  * `AgentOutput`, not invented content.
+ *
+ * Memoized: GraphView renders one of these per region (up to a handful),
+ * each owning its own expand/collapse state — no need to re-render every
+ * card when GraphView itself re-renders for a reason unrelated to that
+ * specific region's props.
  */
-export function RegionCard({
+export const RegionCard = memo(function RegionCard({
   engagementId,
   region,
   isStale,
@@ -50,11 +56,13 @@ export function RegionCard({
       >
         <CardTitle className="flex items-center justify-between text-sm">
           <span className="flex items-center gap-1.5 capitalize">
-            {expanded ? (
-              <ChevronDown className="h-3.5 w-3.5" />
-            ) : (
+            <motion.span
+              animate={{ rotate: expanded ? 90 : 0 }}
+              transition={{ duration: 0.15 }}
+              className="flex"
+            >
               <ChevronRight className="h-3.5 w-3.5" />
-            )}
+            </motion.span>
             {region.region.replaceAll("_", " ")}
           </span>
           {isStale && <StatusBadge status="warning" label="stale" />}
@@ -76,7 +84,16 @@ export function RegionCard({
           </>
         )}
 
-        {expanded && region.current !== null && (
+        <AnimatePresence initial={false}>
+          {expanded && region.current !== null && (
+            <motion.div
+              key="detail"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
           <div className="mt-1 flex flex-col gap-4 border-t pt-3">
             {detail.isPending ? (
               <LoadingState lines={3} />
@@ -183,8 +200,10 @@ export function RegionCard({
               </>
             )}
           </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );
-}
+});

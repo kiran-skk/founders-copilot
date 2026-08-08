@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { DetailRow } from "@/components/common/DetailRow";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
+import { FadeIn } from "@/components/common/FadeIn";
 import { LoadingState } from "@/components/common/LoadingState";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { EngagementIdForm } from "@/features/dashboard/EngagementIdForm";
@@ -49,100 +50,107 @@ export function PlannerView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Planner</CardTitle>
-          {/* The page's one write action, previously buried below three
-              read-only rows (PAGE_AUDIT.md) — now the obvious primary
-              action, not an afterthought at the bottom of the card. */}
-          <CardAction>
-            <Button disabled={runMutation.isPending} onClick={() => runMutation.mutate()}>
-              {runMutation.isPending ? "Running…" : "Run"}
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <DetailRow label="Engagement status">
-            <StatusBadge status={planner.status} />
-          </DetailRow>
-          <DetailRow label="Planner state">
-            <StatusBadge status={planner.planner_state} />
-          </DetailRow>
-          <DetailRow label="Stale regions" align="start">
-            {planner.stale_regions.length === 0 ? (
-              <span className="text-muted-foreground">None</span>
-            ) : (
-              <div className="flex flex-wrap gap-1">
-                {planner.stale_regions.map((region) => (
-                  <StatusBadge key={region} status="warning" label={region} />
-                ))}
-              </div>
-            )}
-          </DetailRow>
-          <p className="text-xs text-muted-foreground">
-            Runs the full analytical chain synchronously — this can take a while for a real
-            engagement (no background worker yet, docs/frontend_architecture.md §2).
-          </p>
-        </CardContent>
-      </Card>
+      <FadeIn>
+        <Card>
+          <CardHeader>
+            <CardTitle>Planner</CardTitle>
+            {/* The page's one write action, previously buried below three
+                read-only rows (PAGE_AUDIT.md) — now the obvious primary
+                action, not an afterthought at the bottom of the card. */}
+            <CardAction>
+              <Button disabled={runMutation.isPending} onClick={() => runMutation.mutate()}>
+                {runMutation.isPending ? "Running…" : "Run"}
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <DetailRow label="Engagement status">
+              <StatusBadge status={planner.status} />
+            </DetailRow>
+            <DetailRow label="Planner state">
+              <StatusBadge status={planner.planner_state} />
+            </DetailRow>
+            <DetailRow label="Stale regions" align="start">
+              {planner.stale_regions.length === 0 ? (
+                <span className="text-muted-foreground">None</span>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {planner.stale_regions.map((region) => (
+                    <StatusBadge key={region} status="warning" label={region} />
+                  ))}
+                </div>
+              )}
+            </DetailRow>
+            <p className="text-xs text-muted-foreground">
+              Runs the full analytical chain synchronously — this can take a while for a real
+              engagement (no background worker yet, docs/frontend_architecture.md §2).
+            </p>
+          </CardContent>
+        </Card>
+      </FadeIn>
 
       {runMutation.isError && (
         <RunMutationError error={runMutation.error} onRetry={() => runMutation.mutate()} />
       )}
 
       {runMutation.isSuccess && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Run Result</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 text-sm">
-            <DetailRow label="Status">
-              <StatusBadge status={runMutation.data.status} />
-            </DetailRow>
-            <DetailRow label="Dispatched" align="start">
-              <div className="flex flex-wrap gap-1">
-                {/* Each region's actual outcome, not an assumed "success" —
-                    a halted run's last entry is the one that didn't succeed. */}
-                {runMutation.data.dispatched_regions.map(({ region, status }) => (
-                  <StatusBadge key={region} status={status} label={region} />
-                ))}
-              </div>
-            </DetailRow>
-            <DetailRow label="Stale regions">
-              <span className="text-muted-foreground">
-                {runMutation.data.stale_regions.length === 0
-                  ? "None"
-                  : runMutation.data.stale_regions.join(", ")}
-              </span>
-            </DetailRow>
-
-            {runMutation.data.red_team_verdict && (
-              <div
-                className={cn(
-                  "flex gap-2 rounded-md border p-3",
-                  runMutation.data.proceed_to_report
-                    ? "border-success/30 bg-success/5"
-                    : "border-needs-input/30 bg-needs-input/5",
-                )}
-              >
-                {runMutation.data.proceed_to_report ? (
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
-                ) : (
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-needs-input" />
-                )}
-                <div className="flex flex-col gap-0.5">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Red Team verdict —{" "}
-                    {runMutation.data.proceed_to_report
-                      ? "Ready for report"
-                      : "Needs review before reporting"}
-                  </p>
-                  <p className="text-sm">{runMutation.data.red_team_verdict}</p>
+        // The one moment on this page that's actually "progress → result":
+        // a synchronous run (no background worker yet) resolving into a
+        // Run Result card that wasn't there a moment ago.
+        <FadeIn>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Run Result</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 text-sm">
+              <DetailRow label="Status">
+                <StatusBadge status={runMutation.data.status} />
+              </DetailRow>
+              <DetailRow label="Dispatched" align="start">
+                <div className="flex flex-wrap gap-1">
+                  {/* Each region's actual outcome, not an assumed "success" —
+                      a halted run's last entry is the one that didn't succeed. */}
+                  {runMutation.data.dispatched_regions.map(({ region, status }) => (
+                    <StatusBadge key={region} status={status} label={region} />
+                  ))}
                 </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              </DetailRow>
+              <DetailRow label="Stale regions">
+                <span className="text-muted-foreground">
+                  {runMutation.data.stale_regions.length === 0
+                    ? "None"
+                    : runMutation.data.stale_regions.join(", ")}
+                </span>
+              </DetailRow>
+
+              {runMutation.data.red_team_verdict && (
+                <div
+                  className={cn(
+                    "flex gap-2 rounded-md border p-3",
+                    runMutation.data.proceed_to_report
+                      ? "border-success/30 bg-success/5"
+                      : "border-needs-input/30 bg-needs-input/5",
+                  )}
+                >
+                  {runMutation.data.proceed_to_report ? (
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-needs-input" />
+                  )}
+                  <div className="flex flex-col gap-0.5">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Red Team verdict —{" "}
+                      {runMutation.data.proceed_to_report
+                        ? "Ready for report"
+                        : "Needs review before reporting"}
+                    </p>
+                    <p className="text-sm">{runMutation.data.red_team_verdict}</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
     </div>
   );
