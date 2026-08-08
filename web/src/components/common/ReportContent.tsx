@@ -25,6 +25,15 @@ import remarkBreaks from "remark-breaks";
  * Rendering is presentation only — the Markdown string itself is an
  * unmodified passthrough of what the deterministic backend renderer
  * produced (ADR-026); nothing here reinterprets content.
+ *
+ * Security (Phase 5e review): `markdown` ultimately originates from LLM
+ * output. No `rehype-raw` plugin is used, so raw HTML embedded in the
+ * Markdown source is never rendered as HTML (react-markdown escapes it to
+ * text) — this is a deliberate XSS boundary. Do not add `rehype-raw` here
+ * without re-establishing a sanitization step (e.g. `rehype-sanitize`)
+ * first. Link `href`s also go through react-markdown's default URL
+ * transform, which strips dangerous schemes (e.g. `javascript:`) — no
+ * custom `urlTransform` is passed, so that default stays in effect.
  */
 const components: Components = {
   h1: ({ children }) => (
@@ -45,7 +54,11 @@ const components: Components = {
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
   hr: () => <hr className="my-6 border-border" />,
   a: ({ children, href }) => (
-    <a href={href} className="text-primary underline underline-offset-2">
+    <a
+      href={href}
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-2"
+    >
       {children}
     </a>
   ),

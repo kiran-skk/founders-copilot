@@ -34,5 +34,29 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    // Phase 5b smoke coverage: the desktop project never exercises the
+    // fixed-vs-drawer Sidebar split or container-query layouts below their
+    // breakpoints — this catches overflow/clipping regressions at a real
+    // mobile viewport that lint/build/unit tests can't see. Chromium engine
+    // (not an iPhone/webkit device) to match this project's name and avoid
+    // installing a second browser engine here — real cross-engine (WebKit/
+    // Firefox) coverage is Phase 5e's explicit scope, not this one's.
+    {
+      name: "mobile-chromium",
+      use: { ...devices["Pixel 7"] },
+    },
+    // Phase 5e cross-browser smoke coverage — the same five specs already
+    // used for chromium/mobile-chromium, run against the other two major
+    // engines (matches the `browserslist` target in package.json: last 2
+    // versions of Chrome/Firefox/Safari/Edge). Not full duplication of
+    // effort, since it's the existing suite, just a different engine.
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+    },
   ],
 });

@@ -1,11 +1,16 @@
 import * as React from "react"
-import { Input as InputPrimitive } from "@base-ui/react/input"
 
 import { cn } from "@/lib/utils"
 
+// Plain native <input>, not @base-ui/react's InputPrimitive (Phase 5e):
+// the primitive had a confirmed WebKit-only bug where this field's value
+// silently reset whenever a sibling field (e.g. Textarea) was filled —
+// reproduced directly, isolated from any Playwright artifact, so it would
+// have affected real Safari users. Same pattern Textarea already used
+// successfully. Styling is unchanged.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <InputPrimitive
+    <input
       type={type}
       data-slot="input"
       className={cn(
