@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { EventSnapshot } from "@/types/dto";
@@ -9,7 +11,10 @@ import type { EventSnapshot } from "@/types/dto";
  * on a halted run). */
 const ATTENTION_EVENT_TYPES = new Set(["founder_input_requested"]);
 
-export function EventRow({ event }: { event: EventSnapshot }) {
+// Memoized: EventList can render up to MAX_EVENTS_SHOWN rows, and `event`
+// objects are stable references from React Query's cached array — no need
+// to re-render every row when an unrelated parent re-render happens.
+export const EventRow = memo(function EventRow({ event }: { event: EventSnapshot }) {
   const needsAttention = ATTENTION_EVENT_TYPES.has(event.event_type);
 
   return (
@@ -41,7 +46,7 @@ export function EventRow({ event }: { event: EventSnapshot }) {
       </p>
     </li>
   );
-}
+});
 
 export function EventList({ events }: { events: EventSnapshot[] }) {
   return (

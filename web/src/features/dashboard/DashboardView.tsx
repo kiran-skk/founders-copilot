@@ -1,72 +1,39 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DetailRow } from "@/components/common/DetailRow";
-import { ErrorState } from "@/components/common/ErrorState";
-import { LoadingState } from "@/components/common/LoadingState";
-import { StatusBadge } from "@/components/common/StatusBadge";
 import { DashboardLandingState } from "@/features/dashboard/DashboardLandingState";
+import { EngagementSummarySection } from "@/features/dashboard/EngagementSummarySection";
 import { PlannerStatusSection } from "@/features/dashboard/PlannerStatusSection";
 import { RecentEventsSection } from "@/features/dashboard/RecentEventsSection";
 import { ReportSection } from "@/features/dashboard/ReportSection";
-import { useEngagement } from "@/features/dashboard/useEngagement";
 import { useEngagementId } from "@/hooks/useEngagementId";
-import { describeApiError } from "@/lib/api";
 
 /**
  * Exercises all four query states from docs/web_architecture.md §5. Wires
  * GET /engagements/{id} (B.3), .../planner (B.4), .../events (B.5), and
  * .../report (B.6) — no graph or region detail yet, and no new
  * navigation; this is still the Dashboard.
+ *
+ * Phase 5c: each section below owns its query and mounts immediately off
+ * `engagementId` (known synchronously from the URL) instead of this
+ * component holding one `useEngagement` call and gating the whole page
+ * behind it — that turned three independent queries into an artificial
+ * two-step waterfall (engagement, then {planner, events, report}) for no
+ * reason, since none of the sibling sections actually need the engagement
+ * summary to have resolved first.
  */
 export function DashboardView() {
   const { engagementId, setEngagementId, clearEngagementId } = useEngagementId();
-  const query = useEngagement(engagementId);
 
   if (engagementId === null) {
     return <DashboardLandingState onReady={setEngagementId} />;
   }
 
-  if (query.isPending) {
-    return <LoadingState lines={4} />;
-  }
-
-  if (query.isError) {
-    const { title, message } = describeApiError(query.error);
-    return <ErrorState title={title} message={message} onRetry={() => query.refetch()} />;
-  }
-
-  const engagement = query.data;
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{engagement.company_name}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <DetailRow label="Status">
-            <StatusBadge status={engagement.status} />
-          </DetailRow>
-          <DetailRow label="Planner state">
-            <StatusBadge status={engagement.planner_state} />
-          </DetailRow>
-          <DetailRow label="Created">
-            <span>{new Date(engagement.created_at).toLocaleString()}</span>
-          </DetailRow>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2 self-start"
-            onClick={clearEngagementId}
-          >
-            Change engagement
-          </Button>
-        </CardContent>
-      </Card>
+      <EngagementSummarySection engagementId={engagementId} onChangeEngagement={clearEngagementId} />
       <PlannerStatusSection engagementId={engagementId} />
       <RecentEventsSection engagementId={engagementId} />
-      <ReportSection engagementId={engagementId} engagementStatus={engagement.status} />
+      <ReportSection engagementId={engagementId} />
     </div>
   );
 }
