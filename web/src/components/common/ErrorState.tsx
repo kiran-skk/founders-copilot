@@ -14,7 +14,10 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 py-16 text-center">
+    <div
+      role="alert"
+      className="flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 py-16 text-center"
+    >
       <p className="text-sm font-medium text-destructive">{title}</p>
       <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
       {onRetry && (

@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils"
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // Passthrough wrapper; every call site supplies its own htmlFor, which
+    // the rule can't see through this abstraction to verify.
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control
     <label
       data-slot="label"
       className={cn(

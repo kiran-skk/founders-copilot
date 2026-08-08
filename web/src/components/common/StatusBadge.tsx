@@ -56,7 +56,10 @@ const STATUS_TONE: Record<string, Tone> = {
 // automatically instead of needing their own maintenance.
 const TONE_CLASSES: Record<Tone, string> = {
   success: "border-success/30 bg-success/10 text-success",
-  warning: "border-warning/40 bg-warning/15 text-warning",
+  // text-warning-foreground, not text-warning: --warning is a light gold
+  // (oklch L≈0.77) that fails WCAG AA as text on a light background —
+  // --warning-foreground is the token already built for this exact pairing.
+  warning: "border-warning/40 bg-warning/15 text-warning-foreground",
   info: "border-primary/30 bg-primary/10 text-primary",
   "needs-input": "border-needs-input/30 bg-needs-input/10 text-needs-input",
   danger: "",
