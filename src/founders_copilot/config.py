@@ -17,6 +17,7 @@ class Settings:
     log_level: str
     app_env: str
     allowed_origins: tuple[str, ...]
+    enable_usage_telemetry: bool
 
 
 def load_settings() -> Settings:
@@ -30,6 +31,12 @@ def load_settings() -> Settings:
             for origin in os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
             if origin.strip()
         ),
+        # Off by default (benchmark cost-analysis tooling, not routine
+        # observability) — a per-call log line for every LLM request is
+        # noise in normal operation. Enable when running a cost/reliability
+        # benchmark.
+        enable_usage_telemetry=os.environ.get("ENABLE_USAGE_TELEMETRY", "false").lower()
+        == "true",
     )
 
 

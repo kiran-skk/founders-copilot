@@ -1,11 +1,15 @@
 import json
+import logging
 from typing import TypeVar
 
 from anthropic import AsyncAnthropic
 from anthropic.types import TextBlock, ToolUseBlock
 from pydantic import BaseModel
 
+from founders_copilot.config import settings
 from founders_copilot.core.validation import validate_response
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -47,6 +51,20 @@ class AnthropicProvider:
             ],
             tool_choice={"type": "tool", "name": _RESULT_TOOL_NAME},
         )
+
+        if settings.enable_usage_telemetry:
+            # Cost/reliability benchmark tooling (ADR pending on whether
+            # this becomes permanent observability) — gated so routine
+            # operation doesn't log a line per LLM call. Enable via
+            # ENABLE_USAGE_TELEMETRY=true.
+            logger.info(
+                "llm call usage",
+                extra={
+                    "model": response.model,
+                    "input_tokens": response.usage.input_tokens,
+                    "output_tokens": response.usage.output_tokens,
+                },
+            )
 
         tool_use = next(
             (block for block in response.content if isinstance(block, ToolUseBlock)), None
