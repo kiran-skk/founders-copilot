@@ -61,6 +61,7 @@ from founders_copilot.agents.red_team.schemas import (
     RedTeamRecommendation,
 )
 from founders_copilot.agents.research.schemas import ResearchFacts, ResearchOutput
+from founders_copilot.core.validation import ResponseValidationError
 from founders_copilot.interface.app import app
 from founders_copilot.interface.dependencies import get_repository, get_service
 from founders_copilot.interface.service import ApplicationService, LLMProviderUnavailableError
@@ -405,3 +406,135 @@ def test_run_without_a_configured_llm_provider_is_503(
     response = client.post(f"/engagements/{engagement.id}/run")
 
     assert response.status_code == 503
+
+
+def test_run_only_redispatches_regions_that_still_need_it(
+    client: TestClient, repo: SqliteStrategyGraphRepository
+) -> None:
+    """Regression test: a Run on an engagement that already has some regions
+    successfully promoted must not re-call the LLM for them again — found
+    live via a production benchmark where a single engagement's already-
+    successful `research`/`product` were fully recomputed on every one of 8
+    Run attempts, multiplying real API cost with no benefit. `research` and
+    `product` are seeded here as already-current and not stale; only a
+    `customer_discovery` response is queued on the fake provider, so if
+    either of the seeded regions were (incorrectly) re-dispatched, the fake
+    provider's own assertion ("no queued response for ...") would fail this
+    test with a clear signal of the regression."""
+    engagement = repo.create_engagement("Stripe")
+    run = repo.create_run(engagement.id, "initial")
+
+    founder_output = AgentOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=100,
+        confidence_reason="Provided directly by the founder",
+        facts={"raw_input": "A payments API for marketplaces."},
+    )
+    founder_provenance = Provenance(
+        created_by_agent="founder", agent_manifest_version="n/a", run_id=run.id
+    )
+    founder_record = repo.create_candidate(
+        engagement.id, "founder_input", founder_output, founder_provenance
+    )
+    repo.promote_record(founder_record.record_id)
+
+    research_output = ResearchOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=85,
+        confidence_reason="x",
+        facts=ResearchFacts(market_summary="Marketplace payments is a distinct niche."),
+    )
+    research_provenance = Provenance(
+        created_by_agent="research",
+        agent_manifest_version="1",
+        run_id=run.id,
+        source_versions={"founder_input": 1},
+    )
+    research_record = repo.create_candidate(
+        engagement.id, "research", research_output, research_provenance
+    )
+    repo.promote_record(research_record.record_id)
+
+    product_output = ProductOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=80,
+        confidence_reason="x",
+        facts=ProductFacts(
+            product_summary="A payments API for marketplaces.", category="fintech infra"
+        ),
+        recommendation=ProductRecommendation(value_proposition="Marketplace-native payouts."),
+    )
+    product_provenance = Provenance(
+        created_by_agent="product",
+        agent_manifest_version="1",
+        run_id=run.id,
+        source_versions={"founder_input": 1, "research": 1},
+    )
+    product_record = repo.create_candidate(
+        engagement.id, "product", product_output, product_provenance
+    )
+    repo.promote_record(product_record.record_id)
+
+    provider = _FakeLLMProvider()
+    provider.queue(
+        CustomerDiscoveryOutput(
+            status=AgentStatus.LOW_CONFIDENCE,
+            confidence=30,
+            confidence_reason="Not enough signal.",
+            facts=CustomerDiscoveryFacts(segments=[]),
+            recommendation=CustomerDiscoveryRecommendation(most_promising_segment="Unclear"),
+        )
+    )
+    app.dependency_overrides[get_service] = lambda: ApplicationService(
+        repo, build_default_registry(), lambda: provider
+    )
+
+    response = client.post(f"/engagements/{engagement.id}/run")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["dispatched_regions"] == [
+        {"region": "customer_discovery", "status": "retry"},
+    ]
+
+
+def test_run_response_validation_failure_does_not_leak_raw_pydantic_error(
+    client: TestClient, repo: SqliteStrategyGraphRepository
+) -> None:
+    """Regression test: a schema-validation failure that exhausts its
+    retries must return a clean, user-appropriate error message, not the
+    raw Pydantic ValidationError dump (field names, a pydantic.dev docs
+    link) — found live via a production benchmark where this text was
+    rendered verbatim in the UI."""
+    engagement = repo.create_engagement("Stripe")
+    run = repo.create_run(engagement.id, "initial")
+    output = AgentOutput(
+        status=AgentStatus.SUCCESS,
+        confidence=100,
+        confidence_reason="Provided directly by the founder",
+        facts={"raw_input": "A payments API for marketplaces."},
+    )
+    provenance = Provenance(created_by_agent="founder", agent_manifest_version="n/a", run_id=run.id)
+    record = repo.create_candidate(engagement.id, "founder_input", output, provenance)
+    repo.promote_record(record.record_id)
+
+    class _AlwaysInvalidProvider:
+        async def generate(self, *, system_prompt, user_message, response_model):  # type: ignore[no-untyped-def]
+            # Every call returns content that can never validate against
+            # response_model, exhausting _generate_with_retry's bounded
+            # retries and propagating a ResponseValidationError up to the
+            # route, same as the real, live failure mode this regression
+            # test targets.
+            raise ResponseValidationError(response_model, "{}", "5 validation errors")
+
+    app.dependency_overrides[get_service] = lambda: ApplicationService(
+        repo, build_default_registry(), lambda: _AlwaysInvalidProvider()
+    )
+
+    response = client.post(f"/engagements/{engagement.id}/run")
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert "pydantic.dev" not in detail
+    assert "validation error" not in detail.lower()
+    assert "Please try again" in detail

@@ -138,7 +138,19 @@ async def run_engagement(
             "run_engagement: response validation failed",
             extra={"agent_output_model": exc.response_model.__name__, "error": exc.errors},
         )
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        # The full detail (exc.errors, raw Pydantic validation output) is
+        # logged above for debugging — the HTTP response gets a clean
+        # message instead. str(exc) used to be forwarded directly here,
+        # which meant a real end user could see a pydantic.dev docs link
+        # and internal field names (found live via production benchmark
+        # testing, twice, across independent engagements).
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"The {exc.response_model.__name__.removesuffix('Output')} agent could not "
+                "produce a usable result after multiple attempts. Please try again."
+            ),
+        ) from exc
 
     # None when the run halted early on a critical agent (Planner.run_sequence
     # escalated to AWAITING_FOUNDER_INPUT rather than reviewing an incomplete

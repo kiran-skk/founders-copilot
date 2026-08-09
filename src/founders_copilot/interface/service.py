@@ -116,7 +116,29 @@ class ApplicationService:
         planner = Planner(self._repository, llm_provider, self._registry)
         run = self._repository.create_run(engagement_id, "manual_run")
 
-        agent_names = [name for name in self._registry.agent_names() if name != "red_team"]
+        # Only (re-)dispatch a region if it has no current promoted record
+        # yet, or find_stale_regions() says its inputs have moved on since
+        # it last ran — otherwise a Run on an engagement that already has
+        # some regions promoted would re-call the LLM for all of them from
+        # scratch every time, multiplying cost with every retry for no
+        # benefit (found live: an 8-attempt benchmark run re-billed three
+        # already-successful regions on every attempt). Reuses the same
+        # staleness check `Planner.cascade_rerun()` already relies on
+        # (`core/dependency_graph.find_stale_regions`), just applied to the
+        # main dispatch list instead of only the cascade path.
+        stale = set(find_stale_regions(self._repository, engagement_id))
+        agent_names = [
+            name
+            for name in self._registry.agent_names()
+            if name != "red_team"
+            and (
+                self._repository.get_current(
+                    engagement_id, self._registry.get(name).manifest.writes
+                )
+                is None
+                or self._registry.get(name).manifest.writes in stale
+            )
+        ]
         dispatch_results = await planner.run_sequence(engagement_id, run.id, agent_names)
         dispatched_regions = [
             # Not strict=True: dispatch_results is a *prefix* of agent_names
